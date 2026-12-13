@@ -31,8 +31,20 @@ function craftedEntries(group: AssetGroup): Entry[] {
     });
 }
 
+let vanilla: Set<string> | null = null;
+
+const isVanilla = (asset: Asset) => {
+    vanilla ??= new Set(AssetFemale3DCG.flatMap((group) => group.Asset.map((def) => `${group.Group}/${typeof def === "string" ? def : def.Name}`)));
+    return vanilla.has(`${asset.Group.Name}/${asset.Name}`);
+};
+
+/** Mod assets (echo-clothing-ext...) are never in the inventory: as their library does, free ones or copies of owned ones count. */
+const isOwned = (asset: Asset) =>
+    InventoryAvailable(Player, asset.Name, asset.Group.Name) ||
+    (!isVanilla(asset) && (asset.Value >= 0 || InventoryAvailable(Player, asset.Name, asset.DynamicGroupName)));
+
 function plainEntries(group: AssetGroup): Entry[] {
-    return Asset.filter((asset) => asset.Group.Name === group.Name && InventoryAvailable(Player, asset.Name, asset.Group.Name)).map((asset) => ({
+    return Asset.filter((asset) => asset.Group.Name === group.Name && isOwned(asset)).map((asset) => ({
         asset,
         craft: null,
         blocked: !canWear(asset),

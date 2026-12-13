@@ -4,8 +4,12 @@ import type { OutfitItem } from "./types";
 
 export type Section = "restraints" | "clothing" | "cosplay" | "hair" | "body";
 
-const isHairGroup = (name: string) => name.startsWith("Hair") || name === "Beard";
-const HAIR_ONLY_GROUPS = new Set(["HairFront", "HairBack"]);
+const VANILLA_HAIR = new Set(["HairFront", "HairBack"]);
+/** echo-clothing-ext's hair, drawn over the vanilla one; its copy groups ("_stack") draw from these. */
+const MOD_HAIR = new Set(["新前发_Luzi", "新后发_Luzi", "额外头发_Luzi"]);
+const isModHair = (name: string) => MOD_HAIR.has(name) || MOD_HAIR.has(groupOf(name)?.DynamicGroupName ?? "");
+const isHairGroup = (name: string) => name.startsWith("Hair") || name === "Beard" || isModHair(name);
+const isMainHair = (name: string) => VANILLA_HAIR.has(name) || isModHair(name);
 const SKIPPED_PROPERTIES = new Set<string>([...LOCK_PROPERTIES, "Expression", "ExpressionTimer"]);
 
 /** Characters made from the player's own data (Studio dummy, previews): their body is kept on save. */
@@ -40,7 +44,7 @@ const isBody = (name: string, group: AssetGroup | undefined) =>
  */
 export function shouldApplyGroup(own: boolean, toggled: ReadonlySet<string>, hairOnly: boolean): (name: string) => boolean {
     return (name) => {
-        if (!name || (hairOnly && !HAIR_ONLY_GROUPS.has(name))) return false;
+        if (!name || (hairOnly && !isMainHair(name))) return false;
         const group = groupOf(name);
         if (!own && isAppearance(group) && !group?.Clothing) return false;
         return isBody(name, group) ? toggled.has(name) : !toggled.has(name);
@@ -188,9 +192,11 @@ export function applyItems(target: Character, items: OutfitItem[], options: Appl
     const shouldApply = options.shouldApply ?? (() => true);
     const padlock = options.padlock ?? "keep";
     const replaced = new Set(items.filter((item) => item?.Group && shouldApply(item.Group)).map((item) => item.Group));
+    // Mod hair left on would hide the outfit's hair.
+    const newHair = [...replaced].some((name) => VANILLA_HAIR.has(name));
     for (const item of target.Appearance) {
         const group = item.Asset?.Group;
-        if (group && isClothing(group) && shouldApply(group.Name)) replaced.add(group.Name);
+        if (group && (isClothing(group) || (newHair && isModHair(group.Name))) && shouldApply(group.Name)) replaced.add(group.Name);
     }
     target.Appearance = target.Appearance.filter((item) => {
         const group = item.Asset?.Group?.Name;

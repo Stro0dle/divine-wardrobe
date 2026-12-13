@@ -40,6 +40,10 @@ Jusqu'à 1000 tenues, gardées dans le stockage local du navigateur.
 
 Au premier lancement, Divine Wardrobe copie tes tenues de BC Outfit Manager, sans modifier ses données. Sauvegarde › Importer à nouveau les recopie plus tard, sans rien supprimer. Les fichiers de sauvegarde de BC Outfit Manager se restaurent aussi.
 
+## Avec l'extension de vêtements d'Echo
+
+Les objets et coiffures d'[echo-clothing-ext](https://github.com/SugarChain-Studio/echo-clothing-ext) s'enregistrent et se portent comme les autres. Ses coiffures comptent comme des cheveux et le Studio liste ses objets. Charge l'extension avant d'ouvrir une tenue qui en contient, sinon ces objets sont ignorés.
+
 ## Développement
 
 ```

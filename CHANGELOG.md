@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preview of someone else: their hair, eyes, body and locks show again (BC's permission checks replaced them with defaults).
+- echo-clothing-ext: its hair groups count as hair (hair-only outfits included), new hair from an outfit removes the mod hair that would hide it, and the Studio lists its items.
 - "No outfit here yet" no longer shows under a list of folders.
 - The outfit counter shows the whole wardrobe against the 1000 limit, not only the open folder.
 - "Choose items": long lists scroll again (they were cut at the window height); the tabs stay on top while scrolling.

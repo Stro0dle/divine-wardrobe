@@ -23,7 +23,8 @@ function previewCharacter(): Character {
 
 /** Dresses the preview like `target`, without expressions reacting to items. */
 function copyLook(preview: Character, target: Character): void {
-    ServerAppearanceLoadFromBundle(preview, target.AssetFamily, ServerAppearanceBundle(target.Appearance), target.MemberNumber);
+    // A copy, not a change: BC's permission checks would drop her hair, body and locks.
+    preview.Appearance = ServerAppearanceBundle(target.Appearance).flatMap((item) => ServerBundledItemToAppearanceItem(target.AssetFamily, item) ?? []);
     preview.ActivePose = [...(target.ActivePose ?? [])];
     preview.HeightRatio = target.HeightRatio;
     preview.OnlineSharedSettings = { ...(target.OnlineSharedSettings ?? {}), ItemsAffectExpressions: false } as CharacterOnlineSharedSettings;
