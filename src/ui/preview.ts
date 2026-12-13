@@ -1,0 +1,67 @@
+import { applyItems, isOwnCharacter, markOwnDummy, normalizeItem, shouldApplyGroup } from "@/outfits/apply";
+import { padlockSession } from "@/outfits/padlocks";
+import { session } from "@/outfits/session";
+import { outfitItems, type Outfit } from "@/storage/store";
+import { logger } from "@/sdk/log";
+
+let character: Character | null = null;
+let shown: { target: Character; outfit: string | null; key: string } | null = null;
+
+function previewCharacter(): Character {
+    character ??= CharacterLoadSimple("DivineWardrobe_Preview");
+    return character;
+}
+
+/** Dresses the preview like `target`, without expressions reacting to items. */
+function copyLook(preview: Character, target: Character): void {
+    ServerAppearanceLoadFromBundle(preview, target.AssetFamily, ServerAppearanceBundle(target.Appearance), target.MemberNumber);
+    preview.ActivePose = [...(target.ActivePose ?? [])];
+    preview.HeightRatio = target.HeightRatio;
+    preview.OnlineSharedSettings = { ...(target.OnlineSharedSettings ?? {}), ItemsAffectExpressions: false } as CharacterOnlineSharedSettings;
+    if (isOwnCharacter(target)) markOwnDummy(preview);
+}
+
+const lookKey = (target: Character, outfit: Outfit | null) =>
+    `${target.Appearance.length}|${outfit?.name ?? ""}|${outfit ? [...(session.toggles.get(outfit.name) ?? [])].join(",") : ""}|${padlockSession.choice}`;
+
+/** `target` wearing `outfit` (its slot choices included), or as is when `outfit` is null. Rebuilt only when something changed. */
+export function previewOf(target: Character, outfit: Outfit | null): Character {
+    const preview = previewCharacter();
+    const key = lookKey(target, outfit);
+    if (shown?.target === target && shown.outfit === (outfit?.name ?? null) && shown.key === key) return preview;
+    shown = { target, outfit: outfit?.name ?? null, key };
+    try {
+        copyLook(preview, target);
+        const items = outfit ? outfitItems(outfit) : null;
+        if (outfit && items) {
+            const toggles = session.toggles.get(outfit.name) ?? new Set<string>();
+            applyItems(preview, items.map(normalizeItem), {
+                shouldApply: shouldApplyGroup(isOwnCharacter(target), toggles, !!outfit.isHairOnly),
+                padlock: padlockSession.choice,
+                refresh: "preview"
+            });
+        } else {
+            CharacterLoadCanvas(preview);
+        }
+    } catch (error) {
+        logger.warn("Preview failed:", error);
+    }
+    return preview;
+}
+
+/** Drawn as the player: her own blindfold or tint must not hide the preview. */
+export function drawPreview(target: Character, outfit: Outfit | null, x: number, y: number, zoom: number): void {
+    const preview = previewOf(target, outfit);
+    const isPlayer = preview.IsPlayer;
+    preview.IsPlayer = (() => true) as Character["IsPlayer"];
+    try {
+        DrawCharacter(preview, x, y, zoom, true);
+    } finally {
+        preview.IsPlayer = isPlayer;
+    }
+}
+
+/** Forces the next {@link previewOf} to rebuild (after wearing, saving...). */
+export function invalidatePreview(): void {
+    shown = null;
+}

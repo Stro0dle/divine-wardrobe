@@ -1,0 +1,21 @@
+# Changelog
+
+## Unreleased
+
+- Crafted items keep their saved state when worn again: type, effects and layering are no longer reset to the craft's presets.
+- Item effects come from the saved options again, which also repairs outfits saved with the wrong effects by earlier versions.
+- Outfits no longer change when a worn copy of their items is edited.
+- Outfits and codes in the short item format (`N`, `G`, `C`, `P`, `K`) are read.
+- Dialogs: the field no longer overflows, destructive buttons are red, "Choose items" keeps one height and uses themed checkboxes.
+- "Choose items" (was "Slots"): tabs per section, now with restraints; locked slots show as locked; on someone else, only clothing and restraints are listed.
+- "Delete everything" is also on the outfits toolbar, and asks three times: counts with a backup offer, the typed word, a last check.
+
+## 1.0.0
+
+First version.
+
+- New name, storage key and command (`/dwardrobe`): runs next to BC Outfit Manager.
+- New interface: outfit list with search and hover preview, folders, backup and settings pages, Outfit Studio toolbars.
+- English and French.
+- BC Outfit Manager outfits are copied on first start; its data is not changed.
+- Compact storage, up to 1000 outfits.

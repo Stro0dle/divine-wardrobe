@@ -1,0 +1,42 @@
+{
+  "name": "divine-wardrobe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Divine Wardrobe, a Bondage Club mod to save, preview and share outfits.",
+  "author": "Stro0dle",
+  "homepage": "https://github.com/Stro0dle/divine-wardrobe",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Stro0dle/divine-wardrobe.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Stro0dle/divine-wardrobe/issues"
+  },
+  "license": "GPL-3.0-or-later",
+  "main": "src/index.ts",
+  "type": "module",
+  "scripts": {
+    "build": "node ./scripts/build.mjs",
+    "build:dev": "node ./scripts/build.mjs --dev",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
+    "test": "vitest run",
+    "smoke": "node ./scripts/smoke.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run smoke"
+  },
+  "keywords": [
+    "bondage-club",
+    "mod"
+  ],
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "lz-string": "1.5.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "@fortawesome/free-solid-svg-icons": "^7.0.0",
+    "bc-stubs": "134.0.0",
+    "bondage-club-mod-sdk": "^1.2.0"
+  }
+}
