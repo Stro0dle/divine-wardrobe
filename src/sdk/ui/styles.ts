@@ -510,6 +510,9 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
     display: inline-flex; align-items: center; justify-content: center; background: transparent; color: var(--dw-accent-ink); cursor: pointer;
 }
 .dw-tick svg { width: 0.65em; height: 0.65em; opacity: 0; }
+/* A checkbox, not a radio: it ticks several outfits, the row click shows one. */
+.dw-list-row .dw-tick { border-radius: 0.3em; }
+.dw-list-row--focused .dw-list-row__name { font-weight: 600; }
 .dw-tick:hover { border-color: var(--dw-accent-fill); background: var(--dw-hover); }
 .dw-list-row--selected .dw-tick, .dw-slot--keep .dw-tick { background: var(--dw-accent-fill); border-color: var(--dw-accent-fill); }
 .dw-list-row--selected .dw-tick svg, .dw-slot--keep .dw-tick svg, .dw-tick--on svg { opacity: 1; }

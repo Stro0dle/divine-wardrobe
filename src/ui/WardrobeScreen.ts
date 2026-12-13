@@ -256,6 +256,7 @@ export class WardrobeScreen extends Screen {
         const tick = el("button", "dw-tick");
         tick.type = "button";
         tick.setAttribute("aria-label", t("outfits.select"));
+        tick.title = t("outfits.select");
         tick.append(icon(faCheck));
         tick.addEventListener("click", (event) => {
             event.stopPropagation();
@@ -268,7 +269,8 @@ export class WardrobeScreen extends Screen {
         if (outfit.isHairOnly) row.append(icon(faScissors));
         row.append(name, this.rowActions(outfit, index, total));
 
-        row.addEventListener("click", () => this.focusOutfit(outfit.name));
+        // While some are ticked, a click ticks too; otherwise it shows the outfit.
+        row.addEventListener("click", () => (this.selected.size > 0 ? this.toggleSelected(outfit.name) : this.focusOutfit(outfit.name)));
         row.addEventListener("dblclick", () => void this.wear(outfit));
         row.addEventListener("keydown", (event) => {
             if (event.key === "Enter") this.focusOutfit(outfit.name);

@@ -29,7 +29,7 @@
         "count_hint": "Tenues dans toute la garde-robe, tous dossiers compris",
         "empty": "Aucune tenue ici.",
         "no_match": "Aucune tenue trouvée.",
-        "select": "Sélectionner",
+        "select": "Cocher pour déplacer ou supprimer plusieurs tenues",
         "selected": "$count sélectionnée(s)",
         "move_to": "Déplacer vers…",
         "clear_selection": "Vider la sélection",

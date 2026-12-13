@@ -29,7 +29,7 @@
         "count_hint": "Outfits in the whole wardrobe, all folders included",
         "empty": "No outfit here yet.",
         "no_match": "No outfit matches.",
-        "select": "Select",
+        "select": "Tick to move or delete several outfits",
         "selected": "$count selected",
         "move_to": "Move to…",
         "clear_selection": "Clear selection",
