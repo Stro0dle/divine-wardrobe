@@ -11,7 +11,7 @@ let target: Character | null = null;
 let returnTo: Place | null = null;
 
 const BUTTON_ID = "divine-wardrobe-button";
-const BUTTON_BOX = [75, 905, 60, 60] as const;
+const BUTTON_BOX = [145, 905, 60, 60] as const;
 
 function placeToReturn(): Place {
     if (ChatRoomData !== null) return ["Online", "ChatRoom"];
