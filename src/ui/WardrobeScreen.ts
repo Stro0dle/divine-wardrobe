@@ -9,7 +9,7 @@ import { commit, outfitItems, store, storedSize, type Outfit } from "@/storage/s
 import { createFolder, deleteFolder, findOutfit, folderExists, moveOutfits, moveWithinFolder, outfitsIn, renameFolder, subfolders } from "@/outfits/library";
 import { needsSettings, padlockChoices, padlockSession, type PadlockChoice } from "@/outfits/padlocks";
 import { session, toggleCount } from "@/outfits/session";
-import { askName, backupToFile, canDress, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importOutfit, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
+import { askName, backupToFile, canDress, confirmWear, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importOutfit, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
 import { configurePadlock, padlockName } from "./padlockDialog";
 import { drawPreview, invalidatePreview } from "./preview";
 import { openSlotOptions } from "./slotOptions";
@@ -269,7 +269,7 @@ export class WardrobeScreen extends Screen {
         row.append(name, this.rowActions(outfit, index, total));
 
         row.addEventListener("click", () => this.focusOutfit(outfit.name));
-        row.addEventListener("dblclick", () => this.wear(outfit));
+        row.addEventListener("dblclick", () => void this.wear(outfit));
         row.addEventListener("keydown", (event) => {
             if (event.key === "Enter") this.focusOutfit(outfit.name);
         });
@@ -364,7 +364,7 @@ export class WardrobeScreen extends Screen {
         const head = el("div", "dw-focus__head");
         head.append(el("p", "dw-focus__name", outfit.name), el("p", "dw-focus__folder", folderLabel(outfit.folder ?? MAIN_FOLDER)));
         const actions = el("div", "dw-focus__actions");
-        const wearButton = this.focusButton(t("outfits.wear"), faShirt, () => this.wear(outfit), "primary");
+        const wearButton = this.focusButton(t("outfits.wear"), faShirt, () => void this.wear(outfit), "primary");
         wearButton.disabled = !canDress(this.target);
         const count = toggleCount(outfit.name);
         actions.append(
@@ -426,8 +426,10 @@ export class WardrobeScreen extends Screen {
         this.refresh();
     }
 
-    private wear(outfit: Outfit): void {
+    private async wear(outfit: Outfit): Promise<void> {
         session.focused = outfit.name;
+        this.refresh();
+        if (!(await confirmWear(this.target, outfit))) return;
         if (wear(this.target, outfit)) this.exit();
         else this.refresh();
     }

@@ -2,7 +2,9 @@ import { COMMAND, MOD_NAME, STUDIO_SCREEN, WARDROBE_SCREEN } from "@/config";
 import { t } from "@/i18n";
 import { hook, HookPriority } from "@/sdk/mod";
 import { closeScreens, currentScreen, openScreen } from "@/sdk/ui/screen";
+import { session } from "@/outfits/session";
 import { openStudio } from "@/studio/open";
+import { invalidatePreview } from "./preview";
 import { WardrobeScreen } from "./WardrobeScreen";
 
 type Place = [module: ModuleType, screen: string];
@@ -20,8 +22,13 @@ function placeToReturn(): Place {
 
 export async function openWardrobe(character: Character): Promise<void> {
     const ours = [WARDROBE_SCREEN, STUDIO_SCREEN] as string[];
-    if (!ours.includes(CurrentScreen)) returnTo = placeToReturn();
+    if (!ours.includes(CurrentScreen)) {
+        returnTo = placeToReturn();
+        // A new opening shows the character as she is, not the last outfit looked at.
+        session.focused = null;
+    }
     target = character;
+    invalidatePreview();
     await CommonSetScreen("Character", WARDROBE_SCREEN as ModuleScreens["Character"]);
     if (CurrentCharacter) DialogLeave();
 }

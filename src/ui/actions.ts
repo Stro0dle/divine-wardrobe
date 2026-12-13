@@ -187,6 +187,13 @@ export const currentShareCode = (target: Character) => encodeItems(withPadlockCh
 export const canDress = (target: Character) =>
     isOwnCharacter(target) || (typeof ServerChatRoomGetAllowItem === "function" ? ServerChatRoomGetAllowItem(Player, target) : !!target.AllowItem);
 
+export function confirmWear(target: Character, outfit: Outfit): Promise<boolean> {
+    const message = isOwnCharacter(target)
+        ? t("dialogs.confirm_wear", { name: outfit.name })
+        : t("dialogs.confirm_wear_other", { name: outfit.name, target: CharacterNickname(target) });
+    return confirmDialog(message, { ok: t("common.yes"), cancel: t("common.no") });
+}
+
 /** Wears `outfit` on `target`; the focused outfit's slot choices apply, then are cleared. */
 export function wear(target: Character, outfit: Outfit): boolean {
     if (!canDress(target)) {

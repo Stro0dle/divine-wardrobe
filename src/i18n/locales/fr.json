@@ -6,7 +6,9 @@
         "delete": "Supprimer",
         "done": "Terminé",
         "ok": "OK",
-        "save": "Enregistrer"
+        "save": "Enregistrer",
+        "yes": "Oui",
+        "no": "Non"
     },
     "nav": {
         "outfits": "Tenues",
@@ -208,7 +210,9 @@
         "delete_all_backup": "Sauver un fichier d'abord",
         "delete_all_continue": "Continuer",
         "delete_all_last": "Dernière vérification : $count tenues vont disparaître pour de bon.",
-        "delete_all_final": "Supprimer pour de bon"
+        "delete_all_final": "Supprimer pour de bon",
+        "confirm_wear": "Mettre $name ?",
+        "confirm_wear_other": "Mettre $name à $target ?"
     },
     "names": {
         "empty": "Entre un nom.",

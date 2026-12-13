@@ -6,7 +6,9 @@
         "delete": "Delete",
         "done": "Done",
         "ok": "OK",
-        "save": "Save"
+        "save": "Save",
+        "yes": "Yes",
+        "no": "No"
     },
     "nav": {
         "outfits": "Outfits",
@@ -208,7 +210,9 @@
         "delete_all_backup": "Save a file first",
         "delete_all_continue": "Continue",
         "delete_all_last": "Last check: $count outfits will be gone for good.",
-        "delete_all_final": "Delete for good"
+        "delete_all_final": "Delete for good",
+        "confirm_wear": "Put on $name?",
+        "confirm_wear_other": "Put $name on $target?"
     },
     "names": {
         "empty": "Enter a name.",
