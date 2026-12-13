@@ -6,6 +6,7 @@ import { el } from "@/sdk/ui/screen";
 import { groupOf, isOwnCharacter, normalizeItem, sameCraft, sectionOf, type Section } from "@/outfits/apply";
 import { session, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
+import { previewToggles } from "./preview";
 
 interface Slot {
     group: string
@@ -105,24 +106,30 @@ export function openSlotOptions(target: Character, outfitName: string, rawItems:
     if (sections.length === 0) body.push(el("p", "dw-empty", t("options.nothing")));
     else body.push(tabs(sections, choices), legend());
     choices.repaint();
+    previewToggles(outfitName, toggled);
 
     return new Promise((resolve) => {
+        const close = (done: boolean) => {
+            previewToggles(outfitName, null);
+            resolve(done);
+        };
         showModal({
             title: t("options.title", { name: outfitName }),
+            className: "dw-modal-overlay--beside",
             body,
             buttons: [
                 { text: t("options.reset"), variant: "secondary", validate: () => (toggled.clear(), choices.repaint(), false) },
-                { text: t("common.cancel"), variant: "secondary", onClick: () => resolve(false) },
+                { text: t("common.cancel"), variant: "secondary", onClick: () => close(false) },
                 {
                     text: t("common.done"),
                     onClick: () => {
                         if (toggled.size) session.toggles.set(outfitName, toggled);
                         else session.toggles.delete(outfitName);
-                        resolve(true);
+                        close(true);
                     }
                 }
             ],
-            onDismiss: () => resolve(false)
+            onDismiss: () => close(false)
         });
     });
 }

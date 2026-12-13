@@ -86,7 +86,7 @@
     },
     "options": {
         "title": "Objets de $name",
-        "intro": "Ce qui va sur $target. Coche un emplacement pour garder ce qui y est porté. Gardé pour cette session.",
+        "intro": "Ce qui va sur $target. Coche un emplacement pour garder ce qui y est porté. L'aperçu suit tes choix. Gardé pour cette session.",
         "nothing": "Rien à choisir : cette tenue ne change rien ici.",
         "reset": "Réinitialiser",
         "keep_all": "Tout garder",

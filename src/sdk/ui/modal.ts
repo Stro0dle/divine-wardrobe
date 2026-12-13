@@ -26,6 +26,8 @@ export interface ModalOptions {
     wideButtons?: boolean
     /** Backdrop click / Escape closes it. Default true. */
     dismissible?: boolean
+    /** Extra class on the overlay, to place or tint it. */
+    className?: string
     /** Closed without a button (backdrop, Escape, replaced by another modal). */
     onDismiss?: () => void
 }
@@ -77,7 +79,7 @@ export function showModal(options: ModalOptions): void {
     close(true);
     ensureStyles();
     const dismissible = options.dismissible !== false;
-    const overlay = element("div", "dw-modal-overlay");
+    const overlay = element("div", options.className ? `dw-modal-overlay ${options.className}` : "dw-modal-overlay");
     const modal = element("div", "dw-modal");
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");

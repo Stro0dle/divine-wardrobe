@@ -86,7 +86,7 @@
     },
     "options": {
         "title": "Items of $name",
-        "intro": "What goes on $target. Tick a slot to keep what is worn there. Kept for this session.",
+        "intro": "What goes on $target. Tick a slot to keep what is worn there. The preview follows your choices. Kept for this session.",
         "nothing": "Nothing to choose: this outfit changes nothing here.",
         "reset": "Reset",
         "keep_all": "Keep all",

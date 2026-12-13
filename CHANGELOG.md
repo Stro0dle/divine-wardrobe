@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "Choose items": the preview follows each choice live; the window sits over the list so the preview stays visible.
 - "Import an outfit" (was "Import a code") also takes outfit JSON, pasted or loaded from a .json file; a full backup file goes through restore.
 - Hover: clearer on every button, row and tab; tabs, checkboxes and "Choose items" rows now react; the toolbar's tooltips are no longer cut off.
 - Crafted items keep their saved state when worn again: type, effects and layering are no longer reset to the craft's presets.

@@ -405,6 +405,9 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
     animation: dw-modal-in 320ms var(--dw-ease);
 }
+/* Over the outfit list, leaving the preview on the right visible and undimmed. */
+.dw-modal-overlay--beside { background: rgba(8, 6, 3, 0.2); justify-content: flex-start; padding-left: 17vw; }
+.dw-modal-overlay--beside .dw-modal { max-width: min(560px, 50vw); }
 .dw-modal__frame, .dw-modal__frame::after { position: absolute; pointer-events: none; }
 .dw-modal__frame { inset: 10px; }
 .dw-modal__frame::after { content: ""; inset: 6px; opacity: 0.55; }

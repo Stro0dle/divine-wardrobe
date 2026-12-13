@@ -6,6 +6,15 @@ import { logger } from "@/sdk/log";
 
 let character: Character | null = null;
 let shown: { target: Character; outfit: string | null; key: string } | null = null;
+let draft: { outfit: string; toggles: ReadonlySet<string> } | null = null;
+
+/** Slot choices being edited ("Choose items"): the preview follows them before they are kept. */
+export function previewToggles(outfit: string, toggles: ReadonlySet<string> | null): void {
+    draft = toggles ? { outfit, toggles } : null;
+}
+
+const togglesOf = (outfit: Outfit): ReadonlySet<string> =>
+    (draft?.outfit === outfit.name ? draft.toggles : session.toggles.get(outfit.name)) ?? new Set<string>();
 
 function previewCharacter(): Character {
     character ??= CharacterLoadSimple("DivineWardrobe_Preview");
@@ -22,7 +31,7 @@ function copyLook(preview: Character, target: Character): void {
 }
 
 const lookKey = (target: Character, outfit: Outfit | null) =>
-    `${target.Appearance.length}|${outfit?.name ?? ""}|${outfit ? [...(session.toggles.get(outfit.name) ?? [])].join(",") : ""}|${padlockSession.choice}`;
+    `${target.Appearance.length}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}`;
 
 /** `target` wearing `outfit` (its slot choices included), or as is when `outfit` is null. Rebuilt only when something changed. */
 export function previewOf(target: Character, outfit: Outfit | null): Character {
@@ -34,9 +43,8 @@ export function previewOf(target: Character, outfit: Outfit | null): Character {
         copyLook(preview, target);
         const items = outfit ? outfitItems(outfit) : null;
         if (outfit && items) {
-            const toggles = session.toggles.get(outfit.name) ?? new Set<string>();
             applyItems(preview, items.map(normalizeItem), {
-                shouldApply: shouldApplyGroup(isOwnCharacter(target), toggles, !!outfit.isHairOnly),
+                shouldApply: shouldApplyGroup(isOwnCharacter(target), togglesOf(outfit), !!outfit.isHairOnly),
                 padlock: padlockSession.choice,
                 refresh: "preview"
             });
