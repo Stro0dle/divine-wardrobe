@@ -20,6 +20,7 @@
     "outfits": {
         "save_current": "Save current",
         "import_code": "Import a code",
+        "import_json": "Import a JSON file",
         "copy_current": "Copy the current outfit's code",
         "search": "Search",
         "reorder": "Reorder",
@@ -174,7 +175,7 @@
         "help_dogs": "DOGS padlocks can't be edited here: add them last.",
         "help_save": "Save stores the mannequin's outfit in the open folder. When editing, choose overwrite or new.",
         "help_appearance": "Appearance opens the game's editor on the mannequin.",
-        "help_codes": "Codes work with BCX and BC Outfit Manager.",
+        "help_codes": "Codes work with BCX and BC Outfit Manager. Outfit JSON can be pasted too, or loaded from a .json file.",
         "help_clear": "Remove restraints keeps clothing and body.",
         "help_new": "New outfit starts again from your appearance without restraints."
     },
@@ -186,7 +187,7 @@
         "rename_outfit": "New name for $name",
         "delete_outfit": "Delete $name?",
         "delete_outfits": "Delete $count outfits?",
-        "paste_code": "Paste an outfit code.",
+        "paste_code": "Paste an outfit code or its JSON.",
         "code_placeholder": "Code",
         "copy_manually": "Copy this code.",
         "folder_name": "Folder name",

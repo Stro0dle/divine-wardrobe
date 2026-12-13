@@ -97,7 +97,7 @@ export interface Box extends Placement {
 
 export interface Tooltip {
     text: string
-    side?: "left" | "right" | "top"
+    side?: "left" | "right" | "top" | "bottom"
 }
 
 export interface ButtonOptions extends Box {

@@ -3,7 +3,7 @@ import { t } from "@/i18n";
 import { logger } from "@/sdk/log";
 import { choiceDialog, confirmDialog, promptDialog } from "@/sdk/ui/dialogs";
 import { toasts } from "@/sdk/ui/toasts";
-import { exportStore, outfitItems, outfitCode, store, type Outfit } from "@/storage/store";
+import { exportStore, outfitItems, outfitCode, store, type Outfit, type WardrobeStore } from "@/storage/store";
 import { applyItems, captureItems, filteredItems, isOwnCharacter, normalizeItem, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
 import { decodeCode, encodeItems } from "@/outfits/codes";
 import { checkName, deleteEverything, deleteOutfits, findOutfit, freeSlots, importFromBcom, nameConflict, readBackup, renameOutfit, restoreBackup, restoreConflicts, saveOutfit, type NameKind, type RestoreMode } from "@/outfits/library";
@@ -40,12 +40,12 @@ export async function askName(message: string, kind: NameKind, options: { value?
 }
 
 /** Name for a new outfit in `folder`; confirms replacing one of the same name there. */
-async function askOutfitName(message: string, folder: string): Promise<string | null> {
+async function askOutfitName(message: string, folder: string, value?: string): Promise<string | null> {
     const taken = (name: string) => {
         const { elsewhere } = nameConflict(name, folder);
         return elsewhere.length ? t("names.taken_elsewhere", { folders: elsewhere.map(folderLabel).join(", ") }) : null;
     };
-    const name = await askName(message, "outfit", { taken });
+    const name = await askName(message, "outfit", { taken, value });
     if (!name || !nameConflict(name, folder).here) return name;
     return (await confirmDialog(t("dialogs.replace_outfit", { name, folder: folderLabel(folder) }))) ? name : null;
 }
@@ -92,17 +92,33 @@ function importedItems(items: OutfitItem[]): OutfitItem[] {
     return captureItems(temp);
 }
 
-export async function importCode(): Promise<string | null> {
-    if (!hasRoom()) return null;
-    const code = await promptDialog(t("dialogs.paste_code"), { title: t("outfits.import_code"), multiline: true, placeholder: t("dialogs.code_placeholder") });
-    if (!code) return null;
+/** Saves the outfit in `code` (code or JSON) under a name the player picks. */
+async function importText(code: string, suggested?: string): Promise<string | null> {
     const decoded = decodeCode(code);
     if ("error" in decoded) {
         toasts.error({ message: t(`codes.${decoded.error}`) });
         return null;
     }
-    const name = await askOutfitName(t("dialogs.outfit_name"), session.folder);
+    const name = await askOutfitName(t("dialogs.outfit_name"), session.folder, suggested);
     return name ? keep(name, importedItems(decoded.items)) : null;
+}
+
+export async function importCode(): Promise<string | null> {
+    if (!hasRoom()) return null;
+    const code = await promptDialog(t("dialogs.paste_code"), { title: t("outfits.import_code"), multiline: true, placeholder: t("dialogs.code_placeholder") });
+    return code ? importText(code) : null;
+}
+
+/** A .json file: one outfit (item list), or a whole backup, which goes through restore. */
+export async function importJsonFile(): Promise<boolean> {
+    const file = await pickFile();
+    if (!file) return false;
+    const text = await file.text();
+    const backup = readBackup(text);
+    if (backup) return restoreBackupFile(backup);
+    if (!hasRoom()) return false;
+    const suggested = file.name.replace(/\.[^.]*$/, "").slice(0, LIMITS.outfitName);
+    return (await importText(text, suggested)) !== null;
 }
 
 export async function rename(outfit: Outfit): Promise<void> {
@@ -224,6 +240,10 @@ export async function restoreFromFile(): Promise<boolean> {
         toasts.error({ message: t("toasts.backup_invalid") });
         return false;
     }
+    return restoreBackupFile(incoming);
+}
+
+async function restoreBackupFile(incoming: WardrobeStore): Promise<boolean> {
     const found = t("dialogs.restore_found", { count: incoming.outfits.length, folders: incoming.folders.length });
     if (!(await confirmDialog(found, { ok: t("backup.restore") }))) return false;
     const empty = freeSlots() === LIMITS.outfits;

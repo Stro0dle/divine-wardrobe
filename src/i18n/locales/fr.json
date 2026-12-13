@@ -20,6 +20,7 @@
     "outfits": {
         "save_current": "Sauver la tenue",
         "import_code": "Importer un code",
+        "import_json": "Importer un fichier JSON",
         "copy_current": "Copier le code de la tenue portée",
         "search": "Rechercher",
         "reorder": "Réordonner",
@@ -174,7 +175,7 @@
         "help_dogs": "Les cadenas DOGS ne se règlent pas ici : ajoute-les en dernier.",
         "help_save": "Enregistrer range la tenue du mannequin dans le dossier ouvert. En modification, choisis écraser ou nouvelle.",
         "help_appearance": "Apparence ouvre l'éditeur du jeu sur le mannequin.",
-        "help_codes": "Les codes marchent avec BCX et BC Outfit Manager.",
+        "help_codes": "Les codes marchent avec BCX et BC Outfit Manager. Le JSON d'une tenue se colle aussi, ou se charge depuis un fichier .json.",
         "help_clear": "Retirer les entraves garde les vêtements et le corps.",
         "help_new": "Nouvelle tenue repart de ton apparence sans entraves."
     },
@@ -186,7 +187,7 @@
         "rename_outfit": "Nouveau nom pour $name",
         "delete_outfit": "Supprimer $name ?",
         "delete_outfits": "Supprimer $count tenues ?",
-        "paste_code": "Colle un code de tenue.",
+        "paste_code": "Colle un code de tenue ou son JSON.",
         "code_placeholder": "Code",
         "copy_manually": "Copie ce code.",
         "folder_name": "Nom du dossier",

@@ -1,4 +1,4 @@
-import { faArrowDown, faArrowLeft, faArrowUp, faArrowsUpDown, faBoxArchive, faCheck, faCopy, faFileExport, faFileImport, faFloppyDisk, faFolder, faFolderOpen, faFolderPlus, faGear, faLock, faPalette, faPen, faScissors, faShirt, faSliders, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowDown, faArrowLeft, faArrowUp, faArrowsUpDown, faBoxArchive, faCheck, faCopy, faFileCode, faFileExport, faFileImport, faFloppyDisk, faFolder, faFolderOpen, faFolderPlus, faGear, faLock, faPalette, faPen, faScissors, faShirt, faSliders, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { LIMITS, MAIN_FOLDER, MOD_NAME, MOD_VERSION } from "@/config";
 import { LANGUAGES, setLanguage, t } from "@/i18n";
 import { icon } from "@/sdk/ui/icons";
@@ -9,7 +9,7 @@ import { commit, outfitItems, store, storedSize, type Outfit } from "@/storage/s
 import { createFolder, deleteFolder, findOutfit, folderExists, moveOutfits, moveWithinFolder, outfitsIn, renameFolder, subfolders } from "@/outfits/library";
 import { needsSettings, padlockChoices, padlockSession, type PadlockChoice } from "@/outfits/padlocks";
 import { session, toggleCount } from "@/outfits/session";
-import { askName, backupToFile, canDress, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importCode, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
+import { askName, backupToFile, canDress, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importCode, importJsonFile, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
 import { configurePadlock, padlockName } from "./padlockDialog";
 import { drawPreview, invalidatePreview } from "./preview";
 import { openSlotOptions } from "./slotOptions";
@@ -140,8 +140,9 @@ export class WardrobeScreen extends Screen {
 
     private toolbar(parent: HTMLElement): void {
         this.button({ parent, text: t("outfits.save_current"), icon: icon(faFloppyDisk), variant: "primary", onClick: () => void this.saveCurrent() });
-        this.button({ parent, icon: icon(faFileImport), tooltip: { text: t("outfits.import_code"), side: "top" }, onClick: () => void this.afterAsync(importCode()) });
-        this.button({ parent, icon: icon(faFileExport), tooltip: { text: t("outfits.copy_current"), side: "top" }, onClick: () => copyText(currentShareCode(this.target), t("toasts.code_copied")) });
+        this.button({ parent, icon: icon(faFileImport), tooltip: { text: t("outfits.import_code"), side: "bottom" }, onClick: () => void this.afterAsync(importCode()) });
+        this.button({ parent, icon: icon(faFileCode), tooltip: { text: t("outfits.import_json"), side: "bottom" }, onClick: () => void this.afterAsync(importJsonFile()) });
+        this.button({ parent, icon: icon(faFileExport), tooltip: { text: t("outfits.copy_current"), side: "bottom" }, onClick: () => copyText(currentShareCode(this.target), t("toasts.code_copied")) });
         this.input({
             parent,
             className: "dw-toolbar__search",
@@ -155,7 +156,7 @@ export class WardrobeScreen extends Screen {
         this.button({
             parent,
             icon: icon(faArrowsUpDown),
-            tooltip: { text: t("outfits.reorder"), side: "top" },
+            tooltip: { text: t("outfits.reorder"), side: "bottom" },
             variant: "ghost",
             className: "dw-toolbar__reorder",
             onClick: () => {
@@ -166,7 +167,7 @@ export class WardrobeScreen extends Screen {
         this.button({
             parent,
             icon: icon(faTrashCan),
-            tooltip: { text: t("outfits.delete_all"), side: "top" },
+            tooltip: { text: t("outfits.delete_all"), side: "bottom" },
             variant: "ghost",
             className: "dw-toolbar__danger",
             onClick: () => void this.deleteAll()
