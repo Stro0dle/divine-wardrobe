@@ -211,10 +211,12 @@ export class WardrobeScreen extends Screen {
         const scroller = el("div", "dw-list");
         body.append(head, scroller);
 
-        for (const row of this.folderRows()) scroller.append(row);
+        const folders = this.folderRows();
+        scroller.append(...folders);
         const shown = outfits.filter((outfit) => matches(outfit, this.query));
         shown.forEach((outfit, index) => scroller.append(this.outfitRow(outfit, index, shown.length)));
-        if (shown.length === 0) scroller.append(el("p", "dw-empty", t(this.query ? "outfits.no_match" : "outfits.empty")));
+        // Subfolders alone are not an empty list.
+        if (shown.length === 0 && !(session.folder === MAIN_FOLDER && folders.length > 0)) scroller.append(el("p", "dw-empty", t(this.query ? "outfits.no_match" : "outfits.empty")));
         scroller.scrollTop = top;
     }
 

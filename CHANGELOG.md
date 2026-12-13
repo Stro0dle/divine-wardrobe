@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "No outfit here yet" no longer shows under a list of folders.
 - The outfit counter shows the whole wardrobe against the 1000 limit, not only the open folder.
 - "Choose items": long lists scroll again (they were cut at the window height); the tabs stay on top while scrolling.
 - Outfit Studio: the item grid uses the parchment theme (worn, crafted and blocked items keep distinct looks), with a themed scrollbar and tooltips.
