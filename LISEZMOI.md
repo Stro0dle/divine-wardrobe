@@ -30,7 +30,7 @@ N'utilise qu'une des deux méthodes.
 - **Cadenas** : remplacer les cadenas de la tenue (combinaison, mot de passe, minuterie) en la portant ou en copiant son code.
 - **Dossiers** : ranger les tenues et en déplacer plusieurs d'un coup.
 - **Outfit Studio** : créer une tenue sur un mannequin, avec propriétés d'objets, cadenas, couleurs, calques et apparence.
-- **Codes** : importer et exporter des codes compatibles BCX et BC Outfit Manager. Le JSON d'une tenue se colle aussi, ou se charge depuis un fichier .json.
+- **Codes** : importer et exporter des codes compatibles BCX et BC Outfit Manager. L'import prend aussi le JSON d'une tenue, collé ou depuis un fichier .json.
 - **Sauvegarde** : tout sauver dans un fichier et le restaurer, en fusion ou en remplacement. Tout supprimer demande trois confirmations et propose d'abord une sauvegarde.
 - **Langues** : anglais et français. Réglages › Langue.
 

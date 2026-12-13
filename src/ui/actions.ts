@@ -2,6 +2,7 @@ import { LIMITS, MAIN_FOLDER, MOD_VERSION } from "@/config";
 import { t } from "@/i18n";
 import { logger } from "@/sdk/log";
 import { choiceDialog, confirmDialog, promptDialog } from "@/sdk/ui/dialogs";
+import { showModal } from "@/sdk/ui/modal";
 import { toasts } from "@/sdk/ui/toasts";
 import { exportStore, outfitItems, outfitCode, store, type Outfit, type WardrobeStore } from "@/storage/store";
 import { applyItems, captureItems, filteredItems, isOwnCharacter, normalizeItem, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
@@ -103,22 +104,48 @@ async function importText(code: string, suggested?: string): Promise<string | nu
     return name ? keep(name, importedItems(decoded.items)) : null;
 }
 
-export async function importCode(): Promise<string | null> {
-    if (!hasRoom()) return null;
-    const code = await promptDialog(t("dialogs.paste_code"), { title: t("outfits.import_code"), multiline: true, placeholder: t("dialogs.code_placeholder") });
-    return code ? importText(code) : null;
+type ImportSource = { text: string } | { file: File };
+
+/** Paste box for a code or JSON, with a button that loads a .json file instead. */
+function importDialog(): Promise<ImportSource | null> {
+    return new Promise((resolve) => {
+        const label = document.createElement("p");
+        label.textContent = t("dialogs.paste_or_file");
+        const input = document.createElement("textarea");
+        input.rows = 4;
+        input.spellcheck = false;
+        input.className = "dw-input";
+        input.placeholder = t("dialogs.code_placeholder");
+        showModal({
+            title: t("outfits.import_code"),
+            body: [label, input],
+            buttons: [
+                { text: t("common.cancel"), variant: "secondary", onClick: () => resolve(null) },
+                { text: t("dialogs.import_file"), variant: "secondary", onClick: () => void pickFile().then((file) => resolve(file ? { file } : null)) },
+                { text: t("dialogs.import_ok"), variant: "primary", onClick: () => resolve({ text: input.value.trim() }) }
+            ],
+            onDismiss: () => resolve(null)
+        });
+    });
 }
 
 /** A .json file: one outfit (item list), or a whole backup, which goes through restore. */
-export async function importJsonFile(): Promise<boolean> {
-    const file = await pickFile();
-    if (!file) return false;
+async function importFile(file: File): Promise<boolean> {
     const text = await file.text();
     const backup = readBackup(text);
     if (backup) return restoreBackupFile(backup);
     if (!hasRoom()) return false;
     const suggested = file.name.replace(/\.[^.]*$/, "").slice(0, LIMITS.outfitName);
     return (await importText(text, suggested)) !== null;
+}
+
+/** One entry for codes, pasted JSON and .json files. */
+export async function importOutfit(): Promise<boolean> {
+    const source = await importDialog();
+    if (!source) return false;
+    if ("file" in source) return importFile(source.file);
+    if (!source.text || !hasRoom()) return false;
+    return (await importText(source.text)) !== null;
 }
 
 export async function rename(outfit: Outfit): Promise<void> {

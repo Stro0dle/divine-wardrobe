@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Outfit JSON can be pasted in "Import a code", or loaded from a .json file with the new toolbar button (a full backup file goes through restore).
+- "Import an outfit" (was "Import a code") also takes outfit JSON, pasted or loaded from a .json file; a full backup file goes through restore.
 - Hover: clearer on every button, row and tab; tabs, checkboxes and "Choose items" rows now react; the toolbar's tooltips are no longer cut off.
 - Crafted items keep their saved state when worn again: type, effects and layering are no longer reset to the craft's presets.
 - Item effects come from the saved options again, which also repairs outfits saved with the wrong effects by earlier versions.

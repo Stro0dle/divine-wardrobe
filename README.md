@@ -30,7 +30,7 @@ Use only one of the two.
 - **Padlocks**: replace the outfit's locks with another one (combination, password, timer) when wearing it or copying its code.
 - **Folders**: sort outfits and move several at once.
 - **Outfit Studio**: build an outfit on a mannequin, with item properties, locks, colours, layering and appearance.
-- **Codes**: import and export codes compatible with BCX and BC Outfit Manager. Outfit JSON can be pasted too, or loaded from a .json file.
+- **Codes**: import and export codes compatible with BCX and BC Outfit Manager. Import also takes outfit JSON, pasted or from a .json file.
 - **Backup**: save everything to a file and restore it, merged or replaced. Deleting everything asks three times and offers a backup first.
 - **Languages**: English and French. Settings › Language.
 
