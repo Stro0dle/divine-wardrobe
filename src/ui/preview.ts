@@ -1,4 +1,4 @@
-import { applyItems, isOwnCharacter, markOwnDummy, normalizeItem, shouldApplyGroup } from "@/outfits/apply";
+import { applyItems, isOwnCharacter, markOwnDummy, normalizeItem, refreshPreview, shouldApplyGroup } from "@/outfits/apply";
 import { padlockSession } from "@/outfits/padlocks";
 import { session } from "@/outfits/session";
 import { outfitItems, type Outfit } from "@/storage/store";
@@ -31,8 +31,9 @@ function copyLook(preview: Character, target: Character): void {
     if (isOwnCharacter(target)) markOwnDummy(preview);
 }
 
+/** What is worn (item by item) and what is chosen. */
 const lookKey = (target: Character, outfit: Outfit | null) =>
-    `${target.Appearance.length}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}`;
+    `${target.Appearance.map((item) => item.Asset.Name).join(",")}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}`;
 
 /** `target` wearing `outfit` (its slot choices included), or as is when `outfit` is null. Rebuilt only when something changed. */
 export function previewOf(target: Character, outfit: Outfit | null): Character {
@@ -50,7 +51,7 @@ export function previewOf(target: Character, outfit: Outfit | null): Character {
                 refresh: "preview"
             });
         } else {
-            CharacterLoadCanvas(preview);
+            refreshPreview(preview);
         }
     } catch (error) {
         logger.warn("Preview failed:", error);

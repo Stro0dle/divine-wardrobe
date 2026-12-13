@@ -223,13 +223,15 @@ export function applyItems(target: Character, items: OutfitItem[], options: Appl
     refresh(target, options.refresh ?? "local");
 }
 
+/** Effects, poses, then the canvas: restraint layers depend on the poses. No hooks, nothing sent. */
+export function refreshPreview(target: Character): void {
+    CharacterLoadEffect(target);
+    PoseRefresh(target);
+    CharacterLoadCanvas(target);
+}
+
 function refresh(target: Character, mode: NonNullable<ApplyOptions["refresh"]>): void {
-    if (mode === "preview") {
-        CharacterLoadEffect(target);
-        PoseRefresh(target);
-        CharacterLoadCanvas(target);
-        return;
-    }
+    if (mode === "preview") return refreshPreview(target);
     CharacterRefresh(target, mode === "push");
     if (mode === "push" && ServerPlayerIsInChatRoom()) ChatRoomCharacterUpdate(target);
 }

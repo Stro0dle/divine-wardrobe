@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preview of the character as she is: restraints whose layers depend on her pose (legs, boots...) show again; the preview also follows an item swapped for another.
+
 - Wearing an outfit asks first (Yes / No).
 - Reopening the wardrobe shows the character as she is now, not the last outfit looked at.
 - Preview of someone else: their hair, eyes, body and locks show again (BC's permission checks replaced them with defaults).
