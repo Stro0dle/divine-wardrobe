@@ -81,14 +81,19 @@ function itemButton(grid: HTMLElement, entry: Entry, index: number, worn: Item |
     if (blocked) button.setAttribute("aria-disabled", "true");
 }
 
-function clearGrid(grid: HTMLElement): void {
+let gridView = "";
+
+/** Empties the grid; the returned function scrolls back to where it was if the same list is shown again. */
+function clearGrid(grid: HTMLElement, view: string): () => void {
+    const top = view === gridView ? grid.scrollTop : 0;
+    gridView = view;
     grid.replaceChildren();
-    grid.scrollTo({ top: 0 });
+    return () => grid.scrollTo({ top });
 }
 
 export function fillItems(grid: HTMLElement): void {
-    clearGrid(grid);
     const group = studio.group;
+    const restoreScroll = clearGrid(grid, `items|${group ?? ""}`);
     if (!group || !studio.dummy) return;
     const entries = [...craftedEntries(group), ...plainEntries(group)];
     const worn = equipped();
@@ -96,6 +101,7 @@ export function fillItems(grid: HTMLElement): void {
     const keyed = entries.map((entry) => ({ entry, key: sortKey(entry, wornOne) }));
     keyed.sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true, sensitivity: "base" }));
     keyed.forEach(({ entry }, index) => itemButton(grid, entry, index, worn, entry === wornOne));
+    restoreScroll();
 }
 
 function textButton(grid: HTMLElement, id: string, label: string, onClick: () => void): void {
@@ -103,7 +109,7 @@ function textButton(grid: HTMLElement, id: string, label: string, onClick: () =>
 }
 
 export function fillLocks(grid: HTMLElement): void {
-    clearGrid(grid);
+    const restoreScroll = clearGrid(grid, `locks|${studio.group ?? ""}`);
     const item = equipped();
     if (!item || !studio.dummy) return;
     textButton(grid, "dw-studio-locks-back", t("common.back"), () => showItems());
@@ -116,6 +122,7 @@ export function fillLocks(grid: HTMLElement): void {
             button: { parent: grid, classList: ["dialog-grid-button"], attributes: { "aria-checked": String(worn) } }
         });
     });
+    restoreScroll();
 }
 
 function showItems(): void {

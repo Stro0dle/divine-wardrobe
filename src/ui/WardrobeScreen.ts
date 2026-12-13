@@ -49,11 +49,17 @@ function iconButton(glyph: Parameters<typeof icon>[0], label: string, onClick: (
 
 const matches = (outfit: Outfit, query: string) => !query || outfit.name.toLowerCase().includes(query);
 
+/** Scrolling past rows must not rebuild the preview for each one. */
+const HOVER_DELAY = 120;
+
 export class WardrobeScreen extends Screen {
     private query = "";
     private reordering = false;
     private readonly selected = new Set<string>();
     private hovered: string | null = null;
+    private hoverTimer: number | undefined;
+    /** Folder and search the list shows: its scroll is kept while they stay the same. */
+    private listView = "";
     /** Resolved on hover and focus changes, not every frame (reading the store checks localStorage). */
     private shown: Outfit | null = null;
     private redraw: (() => void) | null = null;
@@ -125,6 +131,7 @@ export class WardrobeScreen extends Screen {
             this.updateShown();
         };
         this.onDispose(() => {
+            window.clearTimeout(this.hoverTimer);
             this.redraw = null;
             this.hovered = null;
             this.shown = null;
@@ -190,6 +197,9 @@ export class WardrobeScreen extends Screen {
     }
 
     private renderList(body: HTMLElement): void {
+        const view = `${session.folder}\u0000${this.query}`;
+        const top = view === this.listView ? body.querySelector(".dw-list")?.scrollTop ?? 0 : 0;
+        this.listView = view;
         body.replaceChildren();
         const head = el("div", "dw-list-head");
         head.append(el("span", "dw-list-head__title", folderLabel(session.folder)));
@@ -202,6 +212,15 @@ export class WardrobeScreen extends Screen {
         const shown = outfits.filter((outfit) => matches(outfit, this.query));
         shown.forEach((outfit, index) => scroller.append(this.outfitRow(outfit, index, shown.length)));
         if (shown.length === 0) scroller.append(el("p", "dw-empty", t(this.query ? "outfits.no_match" : "outfits.empty")));
+        scroller.scrollTop = top;
+    }
+
+    private setHovered(name: string | null): void {
+        window.clearTimeout(this.hoverTimer);
+        this.hoverTimer = window.setTimeout(() => {
+            this.hovered = name;
+            this.updateShown();
+        }, name ? HOVER_DELAY : 0);
     }
 
     private folderRows(): HTMLElement[] {
@@ -249,15 +268,8 @@ export class WardrobeScreen extends Screen {
         row.addEventListener("keydown", (event) => {
             if (event.key === "Enter") this.focusOutfit(outfit.name);
         });
-        row.addEventListener("mouseenter", () => {
-            this.hovered = outfit.name;
-            this.updateShown();
-        });
-        row.addEventListener("mouseleave", () => {
-            if (this.hovered !== outfit.name) return;
-            this.hovered = null;
-            this.updateShown();
-        });
+        row.addEventListener("mouseenter", () => this.setHovered(outfit.name));
+        row.addEventListener("mouseleave", () => this.setHovered(null));
         return row;
     }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scrolling: the outfit list and the Studio grid no longer jump back to the top after a click; scrolling past outfits no longer rebuilds the preview for each one.
 - "Choose items": the preview follows each choice live; the window sits over the list so the preview stays visible.
 - "Import an outfit" (was "Import a code") also takes outfit JSON, pasted or loaded from a .json file; a full backup file goes through restore.
 - Hover: clearer on every button, row and tab; tabs, checkboxes and "Choose items" rows now react; the toolbar's tooltips are no longer cut off.
