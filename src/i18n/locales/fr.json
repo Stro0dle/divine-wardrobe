@@ -24,6 +24,7 @@
         "search": "Rechercher",
         "reorder": "Réordonner",
         "count": "$count / $max",
+        "count_hint": "Tenues dans toute la garde-robe, tous dossiers compris",
         "empty": "Aucune tenue ici.",
         "no_match": "Aucune tenue trouvée.",
         "select": "Sélectionner",

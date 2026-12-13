@@ -204,7 +204,10 @@ export class WardrobeScreen extends Screen {
         const head = el("div", "dw-list-head");
         head.append(el("span", "dw-list-head__title", folderLabel(session.folder)));
         const outfits = outfitsIn(session.folder);
-        head.append(el("span", "dw-list-head__count", t("outfits.count", { count: outfits.length, max: LIMITS.outfits })));
+        // The limit is for the whole wardrobe, so the count is too.
+        const count = el("span", "dw-list-head__count", t("outfits.count", { count: store().outfits.length, max: LIMITS.outfits }));
+        count.title = t("outfits.count_hint");
+        head.append(count);
         const scroller = el("div", "dw-list");
         body.append(head, scroller);
 

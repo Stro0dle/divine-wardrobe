@@ -24,6 +24,7 @@
         "search": "Search",
         "reorder": "Reorder",
         "count": "$count / $max",
+        "count_hint": "Outfits in the whole wardrobe, all folders included",
         "empty": "No outfit here yet.",
         "no_match": "No outfit matches.",
         "select": "Select",
