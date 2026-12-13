@@ -544,9 +544,18 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
 .dw-field__controls .dw-input { flex: 1; min-width: 5em; }
 
 .dw-slots { display: flex; flex-direction: column; gap: 0.8em; height: min(50vh, 26em); overflow-y: auto; }
-.dw-slots__section { display: flex; flex-direction: column; border: 1px solid var(--dw-hairline); border-radius: 0.6em; overflow: hidden; }
+/* No shrinking: with overflow hidden it would be cut to the box height and .dw-slots would have nothing to scroll. */
+.dw-slots__section { display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid var(--dw-hairline); border-radius: 0.6em; overflow: hidden; }
 .dw-slots__section[hidden] { display: none; }
-.dw-slots__tabs { position: sticky; top: 0; z-index: 1; flex-shrink: 0; }
+/* Opaque, with a ring of modal colour: rows scrolling under the tabs disappear cleanly. */
+.dw-slots__tabs {
+    position: sticky; top: 0; z-index: 1; flex-shrink: 0;
+    background: linear-gradient(var(--dw-fill), var(--dw-fill)), #e8ddc5; box-shadow: 0 0 0 0.45em #e8ddc5;
+}
+.dw-slots::-webkit-scrollbar { width: 10px; }
+.dw-slots::-webkit-scrollbar-button { display: none; height: 0; }
+.dw-slots::-webkit-scrollbar-track { border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; background-color: rgba(180, 138, 44, 0.14); }
+.dw-slots::-webkit-scrollbar-thumb { border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; background-color: var(--dw-modal-gold); min-height: 40px; }
 .dw-toolbar__danger { color: var(--dw-danger-text); }
 .dw-button.dw-toolbar__danger:hover { background: var(--dw-danger-hover); }
 .dw-slots__head { display: flex; align-items: center; gap: 0.6em; padding: 0.45em 0.8em; background: var(--dw-card-2); }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "Choose items": long lists scroll again (they were cut at the window height); the tabs stay on top while scrolling.
 - Outfit Studio: the item grid uses the parchment theme (worn, crafted and blocked items keep distinct looks), with a themed scrollbar and tooltips.
 - Scrolling: the outfit list and the Studio grid no longer jump back to the top after a click; scrolling past outfits no longer rebuilds the preview for each one.
 - "Choose items": the preview follows each choice live; the window sits over the list so the preview stays visible.
