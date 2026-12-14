@@ -72,7 +72,7 @@ const META_BATCH = 40;
 
 type DrawerSort = "az" | "recent" | "size";
 const SORTS: readonly DrawerSort[] = ["az", "recent", "size"];
-const TAB = { outfits: 0, folders: 1, backup: 2, settings: 3 } as const;
+const TAB = { outfits: 0, folders: 1, vault: 2 } as const;
 
 export class WardrobeScreen extends Screen {
     private query = "";
@@ -127,8 +127,7 @@ export class WardrobeScreen extends Screen {
             items: [
                 { label: t("nav.outfits"), icon: armoireIcon("hanger"), load: (page) => this.outfitsPage(page) },
                 { label: t("nav.folders"), icon: armoireIcon("drawers"), load: (page) => this.foldersPage(page) },
-                { label: t("nav.backup"), icon: armoireIcon("chest"), load: (page) => this.vaultPage(page, "backup") },
-                { label: t("nav.settings"), icon: armoireIcon("gear"), load: (page) => this.vaultPage(page, "settings") }
+                { label: t("nav.vault"), icon: armoireIcon("chest"), load: (page) => this.vaultPage(page) }
             ],
             initial: this.page,
             onSelect: (index) => {
@@ -871,20 +870,27 @@ export class WardrobeScreen extends Screen {
 
     // ---- Sauvegarde & Réglages: the chest and the settings ----------------------------------------
 
-    private vaultPage(page: HTMLElement, current: "backup" | "settings"): void {
+    /** The chest (backups) and the settings, one above the other, sharing the height. */
+    private vaultPage(page: HTMLElement): void {
         const layout = this.pageRoot(page, "dw-vault-page");
         const column = this.container({ parent: layout, className: "dw-vault-col" });
         this.mirror(layout, () => null);
+        this.backupCard(column);
+        this.settingsCard(column);
+    }
 
-        const vault = this.card(column, "chest", t("backup.title"), t("backup.intro"), current === "backup");
+    private backupCard(column: HTMLElement): void {
+        const vault = this.card(column, "chest", t("backup.title"), t("backup.intro"));
         vault.append(
             this.cell("save", t("backup.save"), t("backup.save_hint"), button("dw-btn dw-btn--gold", t("backup.save_button"), undefined, () => backupToFile())),
             this.cell("restore", t("backup.restore"), t("backup.restore_hint"), button("dw-btn dw-btn--line", t("backup.restore_button"), undefined, () => void this.afterAsync(restoreFromFile()))),
             this.cell("importCode", t("backup.import_bcom"), t("backup.import_bcom_hint"), button("dw-btn dw-btn--line", t("backup.import_button"), undefined, () => void this.afterAsync(importBcomAgain()))),
             this.cell("trash", t("backup.delete_all"), t("backup.delete_all_hint"), button("dw-btn dw-btn--danger", t("backup.delete_button"), undefined, () => void this.deleteAll()), true)
         );
+    }
 
-        const settings = this.card(column, "gear", t("settings.title"), t("settings.intro"), current === "settings");
+    private settingsCard(column: HTMLElement): void {
+        const settings = this.card(column, "gear", t("settings.title"), t("settings.intro"));
         const language = el("div", "dw-cell");
         language.append(el("p", "dw-cell__title", t("settings.language")));
         const items = [{ label: t("settings.language_auto"), value: "" }, ...LANGUAGES.map((entry) => ({ label: entry.name, value: entry.code }))];
@@ -922,8 +928,8 @@ export class WardrobeScreen extends Screen {
     }
 
     /** A parchment card with a wooden title band; returns where its cells go. */
-    private card(parent: HTMLElement, glyph: ArmoireIcon, title: string, intro: string, current: boolean): HTMLElement {
-        const card = el("section", `dw-vault dw-paper${current ? " dw-vault--current" : ""}`);
+    private card(parent: HTMLElement, glyph: ArmoireIcon, title: string, intro: string): HTMLElement {
+        const card = el("section", "dw-vault dw-paper");
         card.setAttribute("aria-label", title);
         const texts = el("div");
         texts.append(el("h2", "dw-vault__title", title), el("p", "dw-vault__intro", intro));

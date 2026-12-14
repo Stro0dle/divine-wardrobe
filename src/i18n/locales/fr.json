@@ -13,8 +13,7 @@
     "nav": {
         "outfits": "Tenues",
         "folders": "Dossiers",
-        "backup": "Sauvegarde",
-        "settings": "Réglages"
+        "vault": "Coffre & réglages"
     },
     "wardrobe": {
         "dressing": "Habiller $name",

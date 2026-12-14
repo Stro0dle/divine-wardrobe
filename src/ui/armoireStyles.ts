@@ -399,7 +399,6 @@ const CSS = `
     flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 0.55em;
     box-shadow: 0 0.45em 1.09em rgba(0, 0, 0, 0.45); transition: box-shadow 200ms ease;
 }
-.dw-armoire .dw-vault--current { box-shadow: 0 0 0 0.14em var(--brass-hi), 0 0.45em 1.09em rgba(0, 0, 0, 0.45); }
 .dw-armoire .dw-vault__head {
     display: flex; align-items: center; gap: 0.64em; padding: 0.82em 1.09em; background: #6b4429; border-bottom: 0.27em solid var(--brass); color: var(--cream);
 }
@@ -454,8 +453,11 @@ const CSS = `
 .dw-armoire.dw-shell--compact .dw-commode { padding: 0.9em 1.1em; }
 .dw-armoire.dw-shell--compact .dw-commode__body { gap: 1.1em; }
 .dw-armoire.dw-shell--compact .dw-chest { flex-basis: 27em; }
-.dw-armoire.dw-shell--compact .dw-vault:not(.dw-vault--current) { display: none; }
 .dw-armoire.dw-shell--compact .dw-chosen__hint { display: none; }
+.dw-armoire.dw-shell--compact .dw-vault-col { overflow-y: auto; gap: 0.64em; padding: 0.64em; }
+.dw-armoire.dw-shell--compact .dw-vault { flex: 0 0 auto; }
+.dw-armoire.dw-shell--compact .dw-vault__head { padding: 0.55em 0.9em; }
+.dw-armoire.dw-shell--compact .dw-cell { padding: 0.7em 0.9em 0.8em; }
 .dw-armoire.dw-shell--compact .dw-confirm__pick { padding: 0.45em 0; font-size: 0.68em; }
 .dw-armoire.dw-shell--compact .dw-brand { width: auto; }
 .dw-armoire.dw-shell--compact .dw-brand__subtitle { display: none; }

@@ -13,8 +13,7 @@
     "nav": {
         "outfits": "Outfits",
         "folders": "Folders",
-        "backup": "Backup",
-        "settings": "Settings"
+        "vault": "Backup & settings"
     },
     "wardrobe": {
         "dressing": "Dressing $name",

@@ -1,8 +1,6 @@
 # Divine Wardrobe
 
-A [Bondage Club](https://www.bondage-europe.com/) mod to save, preview and share outfits. Compact storage, hover preview and an Outfit Studio. It is a separate addon, so it can run next to BC Outfit Manager.
-
-[Version française](LISEZMOI.md)
+A [Bondage Club](https://www.bondage-europe.com/) mod to save, preview and share outfits. A mirror to try outfits on, item-by-item choices, drawers, padlock swaps and an Outfit Studio. It is a separate addon, so it can run next to BC Outfit Manager.
 
 ## Installation
 
@@ -23,22 +21,86 @@ Use only one of the two.
 
 ## Features
 
-- **Outfits**: save what is worn (restraints, locks, crafts, colours, layering), wear it, rename, reorder, search, copy its code.
-- **Preview**: hover an outfit to see it on the character before wearing it.
-- **Choose items**: per outfit, pick slot by slot what reaches the person you dress (clothing, cosplay, hair, body, restraints, collar, piercings, padlocks) and what she keeps. Restraints she wears that the outfit has nothing for stay, unless you tick them to take them off. "All from the outfit" and "Keep all mine" set every slot at once. Also reachable from the "Put it on?" question.
-- **Crafts**: crafted items keep their saved type, effects and layering instead of going back to the craft's presets.
-- **Padlocks**: replace the outfit's locks with another one (combination, password, timer) when wearing it or copying its code.
-- **Folders**: sort outfits and move several at once.
-- **Outfit Studio**: build an outfit on a mannequin, with item properties, locks, colours, layering and appearance.
-- **Codes**: import and export codes compatible with BCX and BC Outfit Manager. Import also takes outfit JSON, pasted or from a .json file.
-- **Backup**: save everything to a file and restore it, merged or replaced. Deleting everything asks three times and offers a backup first.
-- **Languages**: English and French. Settings › Language.
+### The rail (outfits)
 
-Up to 1000 outfits, kept in your browser's local storage.
+- **Store the current outfit** of the person you dress: clothes, hair, body, restraints, padlocks, crafts, colours and layering. Saving someone else's outfit keeps their hair and body, not yours.
+- **Mirror**: click a hanger, or hover it with a mouse, to try the outfit on the character. Nothing changes until you put it on. Restraints and poses show as they would be.
+- **Put it on**: double-click a hanger, or use "Put it on". It asks first, and anything locked on the character stays as it is.
+- **Search**, **rename**, **delete**, **copy the code** of an outfit, or **reorder** the rail (move earlier / later).
+- **Tick several outfits** to move them to another drawer or delete them at once.
+- **Recent drawers** sit under the rail for quick switching.
+- **Copy the current outfit's code** without saving it.
+- Each outfit shows what it holds: number of items, padlocks, hair only, body only.
+
+### Choose items
+
+Per outfit, pick slot by slot what reaches the person you dress, and what they keep. The mirror follows each choice live.
+
+- Sections: clothes, cosplay items, hair, body, restraints, collar, piercings, padlocks.
+- Restraints, collars and piercings the person wears that the outfit has nothing for stay on, unless you tick them to take them off.
+- The body stays yours unless you tick it.
+- "All from the outfit" and "Keep all mine" set every slot at once; "Reset" goes back to the default.
+- Locked slots show as locked. Items from an add-on that isn't loaded show greyed out.
+- Choices are kept for the session. "Store a copy with these items" saves the result as a new outfit.
+- Also reachable from the "Put it on?" question ("Choose items…").
+
+### Padlocks
+
+When wearing an outfit or copying its code, keep the original locks, remove them, or swap them for another one:
+
+- **Combination**: 4 digits, random or your own.
+- **Password**: letters, random or your own, with a hint.
+- **Timer**: duration, what happens when time is up (keep the item, remove it, random), whether others can add or remove time, whether the time left shows.
+
+### Drawers (folders)
+
+- Create, rename and delete drawers (a drawer must be empty to be deleted). "Main" is the default drawer, always first.
+- **Pin** drawers to keep them at the top.
+- **Sort** A → Z, by recent use or by size, **search** them, or **jump to a letter**.
+- Typing a name that doesn't exist offers to create that drawer.
+- Open a drawer on the rail with a double-click.
+
+### Outfit Studio
+
+Build an outfit on a mannequin, then save it.
+
+- Click a zone on the mannequin, then an item. Items blocked by your permissions, the pose or another item are greyed out.
+- Edit item properties, colours and layering. Add, set up and remove game padlocks.
+- "Appearance" opens the game's editor on the mannequin.
+- "Remove restraints" keeps clothing and body; "New outfit" starts again from your appearance without restraints.
+- Save as a new outfit, or overwrite the one you are editing.
+- Import and copy codes from the Studio too.
+
+### Codes
+
+- Import and export codes compatible with BCX and BC Outfit Manager.
+- Import also takes outfit JSON, pasted or loaded from a .json file. A full backup file goes through restore.
+- Outfits and codes in the short item format are read.
+
+### Crafts
+
+Crafted items keep their saved type, effects and layering when worn again, instead of going back to the craft's presets.
+
+### Backup & settings
+
+- **Save to a file**: every outfit and every drawer.
+- **Restore from a file**: a Divine Wardrobe or BC Outfit Manager file. Add to your outfits or replace everything; for outfits with the same name, choose yours or the file's.
+- **Take back BCOM's outfits**: copies BC Outfit Manager's outfits from this browser again, without doubling those already here.
+- **Empty the wardrobe**: asks three times (counts with a backup offer, the typed word, a last check). Settings stay.
+- **Language**: game language, English or French.
+- **Space used**: outfits against the limit, drawers, size.
+
+### Phones and small screens
+
+On short screens the wardrobe switches to a compact layout with larger text and touch targets. Tap a hanger to try it in the mirror, then "Put it on". Dialogs scroll when they don't fit.
+
+### Limits
+
+Up to 1000 outfits, compressed in your browser's local storage. Back up to a file before clearing site data or changing browser.
 
 ## Coming from BC Outfit Manager
 
-The first time it starts, Divine Wardrobe copies your BC Outfit Manager outfits. BC Outfit Manager's data is not changed. Backup › Import again copies them again later, without removing anything. BC Outfit Manager backup files can be restored too.
+The first time it starts, Divine Wardrobe copies your BC Outfit Manager outfits. BC Outfit Manager's data is not changed. Backup & settings › Take back BCOM's outfits copies them again later, without removing anything. BC Outfit Manager backup files can be restored too.
 
 ## With clothing add-ons (Echo, SCE)
 
