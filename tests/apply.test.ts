@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filteredItems, lockTypesOf, normalizeItem, partialCraft, restoreProperties, sameCraft, sectionOf, shouldApplyGroup } from "@/outfits/apply";
+import { captureItems, filteredItems, lockTypesOf, normalizeItem, partialCraft, restoreProperties, sameCraft, sectionOf, shouldApplyGroup } from "@/outfits/apply";
 import type { OutfitItem } from "@/outfits/types";
 
 const crafter = { name: "Me", number: 1 };
@@ -169,5 +169,21 @@ describe("locks by type", () => {
         const items = filteredItems(me, [locked("ItemArms", "PasswordPadlock"), locked("ItemNeck", "MetalPadlock")], new Set(), false, new Set(["PasswordPadlock"]));
         expect(items.find((item) => item.Group === "ItemArms")?.Property).toBeUndefined();
         expect(items.find((item) => item.Group === "ItemNeck")?.Property?.LockedBy).toBe("MetalPadlock");
+    });
+});
+
+describe("saving", () => {
+    const worn = (Name: string, Group: string, Category: string, flags: Partial<AssetGroup> = {}) =>
+        ({ Asset: { Name, Group: { Name: Group, Category, ...flags } }, Color: "#0000FF" }) as unknown as Item;
+
+    it("keeps someone else's hair and body, not the player's", () => {
+        const me = { Appearance: [worn("HairFront1", "HairFront", "Appearance")], IsPlayer: () => true, MemberNumber: 1 } as unknown as Character;
+        Object.assign(globalThis, { Player: me });
+        const her = {
+            Appearance: [worn("HairFront7", "HairFront", "Appearance"), worn("Eyes5", "Eyes", "Appearance"), worn("Dress", "Cloth", "Appearance", { Clothing: true })],
+            IsPlayer: () => false,
+            MemberNumber: 2
+        } as unknown as Character;
+        expect(captureItems(her).map((item) => item.Name)).toEqual(["HairFront7", "Eyes5", "Dress"]);
     });
 });

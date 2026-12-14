@@ -84,7 +84,7 @@ export async function saveFilteredCopy(target: Character, outfit: Outfit): Promi
     return keep(name, filteredItems(target, source, togglesOf(outfit.name), !!outfit.isHairOnly, skipLocks));
 }
 
-/** An imported code may come from anyone: its body is replaced by the player's, like saving someone else. */
+/** The code's items this game knows, hair and body included, read back as a save would store them. */
 function importedItems(items: OutfitItem[]): OutfitItem[] {
     const temp = CharacterLoadSimple("DivineWardrobe_Import");
     temp.Appearance = items.flatMap((item) => {

@@ -16,7 +16,7 @@ const isHairGroup = (name: string) => name.startsWith("Hair") || name === "Beard
 const isMainHair = (name: string) => VANILLA_HAIR.has(name) || isModHair(name);
 const SKIPPED_PROPERTIES = new Set<string>([...LOCK_PROPERTIES, "Expression", "ExpressionTimer"]);
 
-/** Characters made from the player's own data (Studio dummy, previews): their body is kept on save. */
+/** Characters made from the player's own data (Studio dummy, previews): dressed like the player, hair and body included. */
 const ownDummies = new WeakSet<Character>();
 
 export function markOwnDummy(character: Character): void {
@@ -251,12 +251,9 @@ function refresh(target: Character, mode: NonNullable<ApplyOptions["refresh"]>):
 
 const savedCategories = (item: Item) => item.Asset?.Group?.Category === "Appearance" || item.Asset?.Group?.Category === "Item";
 
-/** What saving `target` stores. On someone else, the player's own body is used: never someone else's. */
+/** What saving `target` stores: all she wears, her hair and body included, whoever she is, so the outfit can give her whole look. */
 export function captureItems(target: Character): OutfitItem[] {
-    const own = isOwnCharacter(target);
-    const body = own ? [] : Player.Appearance.filter((item) => isAppearance(item.Asset?.Group) && !item.Asset.Group.Clothing);
-    const worn = target.Appearance.filter((item) => (own ? savedCategories(item) : !isAppearance(item.Asset?.Group) || isClothing(item.Asset.Group)));
-    return [...body, ...worn.filter(savedCategories)].map(serializeItem).filter((item): item is OutfitItem => item !== null);
+    return target.Appearance.filter(savedCategories).map(serializeItem).filter((item): item is OutfitItem => item !== null);
 }
 
 /**
