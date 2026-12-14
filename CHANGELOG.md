@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mirror: outfits with an edging vibrator or chastity belt no longer crash the game while being previewed (with WCE, ECHS and other arousal-meter mods).
+
 - Outfit list: the tick is a checkbox with a tooltip (it ticks several outfits to move or delete); while some are ticked, clicking a row ticks it; the outfit shown is in bold.
 
 - Preview of the character as she is: restraints whose layers depend on her pose (legs, boots...) show again; the preview also follows an item swapped for another.

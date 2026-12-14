@@ -35,8 +35,30 @@ function previewCharacter(): Character {
     return character;
 }
 
+/**
+ * Arousal settings for the mirror: the player's, meter off.
+ * The mirror is drawn as the player, so an outfit with an "Edged" vibrator or belt makes BC and
+ * meter mods (WCE, ECHS...) read her arousal zones; a simple character has none and the game crashed.
+ */
+export function mirrorArousal(source: Partial<ArousalSettingsType> | undefined): ArousalSettingsType {
+    const settings = structuredClone(source ?? {});
+    return {
+        ...settings,
+        Zone: typeof settings.Zone === "string" ? settings.Zone : "",
+        Activity: typeof settings.Activity === "string" ? settings.Activity : "",
+        Fetish: typeof settings.Fetish === "string" ? settings.Fetish : "",
+        Active: "Inactive",
+        Progress: 0,
+        ProgressTimer: 0,
+        VibratorLevel: 0,
+        OrgasmTimer: 0,
+        OrgasmStage: 0
+    } as ArousalSettingsType;
+}
+
 /** Dresses the preview like `target`, without expressions reacting to items. */
 function copyLook(preview: Character, target: Character): void {
+    preview.ArousalSettings = mirrorArousal(Player.ArousalSettings);
     // A copy, not a change: BC's permission checks would drop her hair, body and locks.
     preview.Appearance = ServerAppearanceBundle(target.Appearance).flatMap((item) => ServerBundledItemToAppearanceItem(target.AssetFamily, item) ?? []);
     preview.ActivePose = [...(target.ActivePose ?? [])];
