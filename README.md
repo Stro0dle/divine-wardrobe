@@ -25,7 +25,7 @@ Use only one of the two.
 
 - **Outfits**: save what is worn (restraints, locks, crafts, colours, layering), wear it, rename, reorder, search, copy its code.
 - **Preview**: hover an outfit to see it on the character before wearing it.
-- **Choose items**: per outfit, pick which restraints, clothing, cosplay, hair and body slots reach the person you dress.
+- **Choose items**: per outfit, pick slot by slot what reaches the person you dress (clothing, cosplay, hair, body, restraints, collar, piercings, padlocks) and what she keeps. Restraints she wears that the outfit has nothing for stay, unless you tick them to take them off. "All from the outfit" and "Keep all mine" set every slot at once. Also reachable from the "Put it on?" question.
 - **Crafts**: crafted items keep their saved type, effects and layering instead of going back to the craft's presets.
 - **Padlocks**: replace the outfit's locks with another one (combination, password, timer) when wearing it or copying its code.
 - **Folders**: sort outfits and move several at once.

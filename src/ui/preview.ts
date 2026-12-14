@@ -6,13 +6,19 @@ import { logger } from "@/sdk/log";
 
 let character: Character | null = null;
 let shown: { target: Character; outfit: string | null; key: string } | null = null;
-let draft: { outfit: string; toggles: ReadonlySet<string>; lockSkips: ReadonlySet<string> } | null = null;
+export interface DraftChoices {
+    toggles: ReadonlySet<string>
+    lockSkips: ReadonlySet<string>
+    takeOff: ReadonlySet<string>
+}
+
+let draft: (DraftChoices & { outfit: string }) | null = null;
 
 const NONE: ReadonlySet<string> = new Set();
 
 /** Choices being edited ("Choose items"): the preview follows them before they are kept. */
-export function previewToggles(outfit: string, toggles: ReadonlySet<string> | null, lockSkips: ReadonlySet<string> = NONE): void {
-    draft = toggles ? { outfit, toggles, lockSkips } : null;
+export function previewToggles(outfit: string, choices: DraftChoices | null): void {
+    draft = choices ? { outfit, ...choices } : null;
 }
 
 const togglesOf = (outfit: Outfit): ReadonlySet<string> =>
@@ -20,6 +26,9 @@ const togglesOf = (outfit: Outfit): ReadonlySet<string> =>
 
 const lockSkipsOf = (outfit: Outfit): ReadonlySet<string> =>
     (draft?.outfit === outfit.name ? draft.lockSkips : session.lockSkips.get(outfit.name)) ?? NONE;
+
+const takeOffOf = (outfit: Outfit): ReadonlySet<string> =>
+    (draft?.outfit === outfit.name ? draft.takeOff : session.takeOff.get(outfit.name)) ?? NONE;
 
 function previewCharacter(): Character {
     character ??= CharacterLoadSimple("DivineWardrobe_Preview");
@@ -38,7 +47,7 @@ function copyLook(preview: Character, target: Character): void {
 
 /** What is worn (item by item) and what is chosen. */
 const lookKey = (target: Character, outfit: Outfit | null) =>
-    `${target.Appearance.map((item) => item.Asset.Name).join(",")}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}|${outfit ? [...lockSkipsOf(outfit)].join(",") : ""}`;
+    `${target.Appearance.map((item) => item.Asset.Name).join(",")}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}|${outfit ? [...lockSkipsOf(outfit)].join(",") : ""}|${outfit ? [...takeOffOf(outfit)].join(",") : ""}`;
 
 /** `target` wearing `outfit` (its slot choices included), or as is when `outfit` is null. Rebuilt only when something changed. */
 export function previewOf(target: Character, outfit: Outfit | null): Character {
@@ -54,6 +63,7 @@ export function previewOf(target: Character, outfit: Outfit | null): Character {
                 shouldApply: shouldApplyGroup(isOwnCharacter(target), togglesOf(outfit), !!outfit.isHairOnly, blocksCosplay(target)),
                 padlock: padlockSession.choice,
                 skipLocks: lockSkipsOf(outfit),
+                takeOff: takeOffOf(outfit),
                 refresh: "preview"
             });
         } else {

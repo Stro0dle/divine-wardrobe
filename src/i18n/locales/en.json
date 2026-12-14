@@ -58,6 +58,7 @@
         "confirm_other": "Put it on $target?",
         "confirm_note": "Anything locked stays as it is.",
         "confirm_choices": "$count item choices apply.",
+        "confirm_pick": "Choose items…",
         "confirm_ok": "Put on",
         "options": "Items",
         "options_count": "Items · $count changed",
@@ -70,6 +71,8 @@
         "no_permission": "You can't change this character's items.",
         "none_title": "No outfit chosen",
         "pick_one": "Click a hanger to see the outfit in the mirror. Double-click to put it on.",
+        "pick_one_touch": "Tap a hanger to see the outfit in the mirror, then “Put it on”.",
+        "hover_hint_touch": "Tap a hanger to try it in the mirror.",
         "hover_hint": "Hover a hanger to try it in the mirror · double-click to put it on."
     },
     "mirror": {
@@ -143,7 +146,9 @@
     },
     "options": {
         "title": "Items of $name",
-        "intro": "What reaches $target. Ticked: comes from the outfit. The preview follows. Kept for this session.",
+        "intro": "What reaches $target. Ticked: comes from the outfit, or taken off where it has nothing. The preview follows. Kept for this session.",
+        "take_everything": "All from the outfit",
+        "keep_everything": "Keep all mine",
         "reset": "Reset",
         "legend_keep": "Kept",
         "legend_apply": "From the outfit",

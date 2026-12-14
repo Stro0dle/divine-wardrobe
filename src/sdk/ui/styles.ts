@@ -381,6 +381,8 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
     font-family: var(--dw-ui-font); font-size: 15px; -webkit-font-smoothing: antialiased;
     animation: dw-toast-in 380ms var(--dw-ease);
 }
+/* Over the armoire the toast is opaque enough: a blur would be recomputed each frame the mirror repaints. */
+body:has(.dw-armoire) .dw-toast { background: #e8ddc5; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .dw-toast::before { content: ""; width: 0.55em; height: 0.55em; margin-top: 0.42em; border-radius: 50%; flex-shrink: 0; background: var(--dw-accent); }
 .dw-toast--success::before { background: var(--dw-ok); }
 .dw-toast--error::before { background: var(--dw-danger); }
@@ -577,6 +579,9 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
 .dw-slot--remove .dw-slot__item { text-decoration: line-through; }
 .dw-slot--fixed { opacity: 0.55; cursor: default; }
 .dw-slot[aria-pressed] .dw-tick { border-radius: 0.3em; }
+.dw-slots__overview { display: flex; flex-direction: column; gap: 0.6em; }
+.dw-cats__quick { display: flex; gap: 0.5em; flex-wrap: wrap; }
+.dw-cats__quick > .dw-button { flex: 1; }
 .dw-cats { display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid var(--dw-hairline); border-radius: 0.6em; overflow: hidden; }
 .dw-cat { display: flex; align-items: center; gap: 0.6em; min-height: 2.3em; padding: 0.15em 0.4em 0.15em 0.8em; border-top: 1px solid var(--dw-line); }
 .dw-cat:first-child { border-top: none; }
@@ -655,6 +660,26 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
     .dw-zone--current { animation: none; }
     .dw-switch__track::after { transition: none; }
     .dw-button:active, .dw-iconbtn:active, .dw-nav__item:active, .dw-seg__opt:active { transform: none; }
+}
+/* Short screens (phones in landscape): dialogs fit the height, smaller type, the body scrolls. Inputs stay 16px (iOS zooms below). */
+@media (max-height: 560px) {
+    .dw-modal-overlay { padding: 8px; }
+    .dw-modal-overlay--beside { padding-left: 12vw; }
+    .dw-modal-overlay--beside .dw-modal { max-width: min(560px, 60vw); }
+    .dw-modal { display: flex; flex-direction: column; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: 12px; }
+    .dw-modal__frame { inset: 5px; }
+    .dw-modal__frame, .dw-modal__frame::after { --len: 26px; }
+    .dw-modal__frame::after { --len: 16px; inset: 4px; }
+    .dw-modal__head { flex-shrink: 0; gap: 8px; padding: 12px 20px 2px; }
+    .dw-modal__title { font-size: 18px; }
+    .dw-modal__mark { width: 28px; height: 28px; }
+    .dw-modal__body { flex: 1 1 auto; min-height: 0; max-height: none; gap: 8px; margin-right: 8px; padding: 4px 6px 8px 20px; font-size: 13px; line-height: 1.4; }
+    .dw-modal__body h3 { font-size: 15px; }
+    .dw-modal__foot { flex-shrink: 0; gap: 8px; padding: 4px 20px 12px; }
+    .dw-modal .dw-button { font-size: 13px; padding: 7px 14px; }
+    .dw-slots { height: auto; overflow: visible; gap: 0.5em; }
+    .dw-cat { min-height: 2.6em; }
+    .dw-legend__item { font-size: 0.85em; }
 }
 @media (prefers-reduced-transparency: reduce) {
     .dw-toast { background: #e8ddc5; -webkit-backdrop-filter: none; backdrop-filter: none; }

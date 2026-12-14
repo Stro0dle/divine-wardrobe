@@ -196,21 +196,35 @@ export interface ApplyOptions {
     padlock?: PadlockChoice
     /** With "keep": lock types left off. */
     skipLocks?: ReadonlySet<string>
+    /** Worn slots the outfit has nothing for, emptied anyway (restraints, collar, piercings). */
+    takeOff?: ReadonlySet<string>
     /** "push" syncs the result with the server and the room; "preview" redraws without anyone's hooks. */
     refresh?: "push" | "local" | "preview"
 }
 
-/** Clothing slots the outfit leaves empty are emptied too; restraints only change where the outfit has one. Locked slots never change. */
+/**
+ * The slots emptied before dressing: those the outfit fills, the clothing it leaves empty, and the worn slots in `takeOff`
+ * it has nothing for. Other restraints only change where the outfit has one. Locks are checked by the caller.
+ */
+export function groupsToEmpty(worn: readonly Item[], items: readonly OutfitItem[], shouldApply: (group: string) => boolean, takeOff?: ReadonlySet<string>): Set<string> {
+    const replaced = new Set(items.filter((item) => item?.Group && shouldApply(item.Group)).map((item) => item.Group));
+    const inOutfit = new Set(items.map((item) => item?.Group));
+    // Mod hair left on would hide the outfit's hair.
+    const newHair = [...replaced].some((name) => VANILLA_HAIR.has(name));
+    for (const item of worn) {
+        const group = item.Asset?.Group;
+        if (!group) continue;
+        if ((isClothing(group) || (newHair && isModHair(group.Name))) && shouldApply(group.Name)) replaced.add(group.Name);
+        else if (takeOff?.has(group.Name) && !inOutfit.has(group.Name)) replaced.add(group.Name);
+    }
+    return replaced;
+}
+
+/** Dresses `target` in the slots {@link groupsToEmpty} gives. Locked slots never change. */
 export function applyItems(target: Character, items: OutfitItem[], options: ApplyOptions = {}): void {
     const shouldApply = options.shouldApply ?? (() => true);
     const padlock = options.padlock ?? "keep";
-    const replaced = new Set(items.filter((item) => item?.Group && shouldApply(item.Group)).map((item) => item.Group));
-    // Mod hair left on would hide the outfit's hair.
-    const newHair = [...replaced].some((name) => VANILLA_HAIR.has(name));
-    for (const item of target.Appearance) {
-        const group = item.Asset?.Group;
-        if (group && (isClothing(group) || (newHair && isModHair(group.Name))) && shouldApply(group.Name)) replaced.add(group.Name);
-    }
+    const replaced = groupsToEmpty(target.Appearance, items, shouldApply, options.takeOff);
     target.Appearance = target.Appearance.filter((item) => {
         const group = item.Asset?.Group?.Name;
         return !group || !replaced.has(group) || isLocked(target, group);

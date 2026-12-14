@@ -58,6 +58,7 @@
         "confirm_other": "L'enfiler sur $target ?",
         "confirm_note": "Ce qui est verrouillé reste en place.",
         "confirm_choices": "$count choix de pièces appliqués.",
+        "confirm_pick": "Choisir les pièces…",
         "confirm_ok": "Enfiler",
         "options": "Pièces",
         "options_count": "Pièces · $count changées",
@@ -70,6 +71,8 @@
         "no_permission": "Tu ne peux pas changer les objets de ce personnage.",
         "none_title": "Aucune tenue choisie",
         "pick_one": "Clique sur un cintre pour voir la tenue dans le miroir. Double-clique pour l'enfiler.",
+        "pick_one_touch": "Touche un cintre pour voir la tenue dans le miroir, puis « Enfiler la tenue ».",
+        "hover_hint_touch": "Touche un cintre pour l'essayer dans le miroir.",
         "hover_hint": "Survole un cintre pour l'essayer dans le miroir · double-clic pour l'enfiler."
     },
     "mirror": {
@@ -143,7 +146,9 @@
     },
     "options": {
         "title": "Objets de $name",
-        "intro": "Ce qui va sur $target. Coché : vient de la tenue. L'aperçu suit. Gardé pour cette session.",
+        "intro": "Ce qui va sur $target. Coché : vient de la tenue, ou retiré là où elle n'a rien. L'aperçu suit. Gardé pour cette session.",
+        "take_everything": "Tout de la tenue",
+        "keep_everything": "Tout garder",
         "reset": "Réinitialiser",
         "legend_keep": "Gardé",
         "legend_apply": "De la tenue",

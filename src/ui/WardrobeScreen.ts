@@ -6,7 +6,7 @@ import { toasts } from "@/sdk/ui/toasts";
 import { commit, outfitItems, store, storedSize, type Outfit } from "@/storage/store";
 import { createFolder, deleteFolder, findOutfit, folderExists, moveOutfits, moveWithinFolder, outfitsIn, pinnedFolders, renameFolder, setPinned } from "@/outfits/library";
 import { needsSettings, padlockChoices, padlockSession, type PadlockChoice } from "@/outfits/padlocks";
-import { openFolder, session, toggleCount } from "@/outfits/session";
+import { copyChoiceCount, openFolder, session, toggleCount } from "@/outfits/session";
 import { isOwnCharacter } from "@/outfits/apply";
 import { askName, backupToFile, canDress, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importOutfit, outfitMeta, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
 import { armoireIcon, hangerHook, type ArmoireIcon } from "./armoireIcons";
@@ -60,6 +60,13 @@ const countText = (count: number) => (count === 0 ? t("folders.count_empty") : t
 
 /** Scrolling past hangers must not rebuild the preview for each one. */
 const HOVER_DELAY = 120;
+/** The mirror repaints at most this often (ms) while nothing changes: blinking and animated items stay smooth. */
+const MIRROR_FRAME = 33;
+/** Below this canvas height (CSS px: phones, small tablets), the armoire's text is larger and the layout compact. */
+const COMPACT_HEIGHT = 600;
+const COMPACT_TEXT = 1.4;
+/** No hover on touch screens: the hints say "tap". */
+const touchOnly = () => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 /** Hangers whose piece count is worked out per tick: a large folder must not freeze the opening. */
 const META_BATCH = 40;
 
@@ -103,6 +110,14 @@ export class WardrobeScreen extends Screen {
 
     protected override get shellClass(): string {
         return "dw-armoire";
+    }
+
+    protected override get opaqueShell(): boolean {
+        return true;
+    }
+
+    protected override shellTextScale(canvas: DOMRect): number {
+        return canvas.height < COMPACT_HEIGHT ? COMPACT_TEXT : 1;
     }
 
     protected override onLoad(): void {
@@ -167,6 +182,7 @@ export class WardrobeScreen extends Screen {
         section.append(frame, plate);
 
         let texts = "";
+        let painted = { at: 0, outfit: null as Outfit | null, rect: "" };
         this.onRefresh(() => {
             const outfit = look();
             const [label, note] = outfit
@@ -179,24 +195,30 @@ export class WardrobeScreen extends Screen {
                 hint.textContent = note;
                 canvas.setAttribute("aria-label", label);
             }
-            this.paintMirror(glass, canvas, outfit);
+            // A new outfit or a moved glass paints at once; otherwise at most every MIRROR_FRAME ms.
+            const rect = canvasRectOf(glass);
+            if (!rect) return;
+            const where = `${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.width)},${Math.round(rect.height)}`;
+            const now = performance.now();
+            if (outfit === painted.outfit && where === painted.rect && now - painted.at < MIRROR_FRAME) return;
+            painted = { at: now, outfit, rect: where };
+            this.paintMirror(glass, canvas, rect, outfit);
         });
     }
 
-    private paintMirror(glass: HTMLElement, canvas: HTMLCanvasElement, outfit: Outfit | null): void {
+    private paintMirror(glass: HTMLElement, canvas: HTMLCanvasElement, rect: CanvasRect, outfit: Outfit | null): void {
         if (typeof MainCanvas === "undefined" || !MainCanvas?.canvas) return;
-        const rect = canvasRectOf(glass);
         const out = canvas.getContext("2d");
-        if (!rect || !out) return;
-        const ratio = window.devicePixelRatio || 1;
-        const width = Math.max(1, Math.round(glass.clientWidth * ratio));
-        const height = Math.max(1, Math.round(glass.clientHeight * ratio));
-        if (canvas.width !== width) canvas.width = width;
-        if (canvas.height !== height) canvas.height = height;
-
+        if (!out) return;
         const source = MainCanvas.canvas;
         const sx = source.width / CANVAS_WIDTH;
         const sy = source.height / CANVAS_HEIGHT;
+        // No more pixels than BC's canvas has there: a phone's 3x screen would only copy upscaled ones.
+        const ratio = window.devicePixelRatio || 1;
+        const width = Math.max(1, Math.round(Math.min(glass.clientWidth * ratio, rect.width * sx)));
+        const height = Math.max(1, Math.round(Math.min(glass.clientHeight * ratio, rect.height * sy)));
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
         MainCanvas.clearRect(rect.x, rect.y, rect.width, rect.height);
         const { x, y, zoom } = fitIn(rect);
         drawPreview(this.target, outfit, x, y, zoom);
@@ -248,6 +270,9 @@ export class WardrobeScreen extends Screen {
 
     private toolbar(parent: HTMLElement): void {
         const save = button("dw-btn dw-btn--gold", t("outfits.save_current"), "save", () => void this.saveCurrent());
+        // Its text is hidden on small screens.
+        save.title = t("outfits.save_current");
+        save.setAttribute("aria-label", t("outfits.save_current"));
         const importButton = iconButton("dw-square", "importCode", t("outfits.import_code"), () => void this.afterAsync(importOutfit()));
         const exportButton = iconButton("dw-square", "exportCode", t("outfits.copy_current"), () => copyText(currentShareCode(this.target), t("toasts.code_copied")));
         const search = el("label", "dw-search");
@@ -344,8 +369,8 @@ export class WardrobeScreen extends Screen {
         // While some are ticked, a click ticks too; otherwise it shows the outfit.
         card.addEventListener("click", () => (this.selected.size > 0 ? this.toggleSelected(outfit.name) : this.focusOutfit(outfit.name)));
         card.addEventListener("dblclick", () => this.askWear(outfit.name));
-        card.addEventListener("mouseenter", () => this.setHovered(outfit.name));
-        card.addEventListener("mouseleave", () => this.setHovered(null));
+        card.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && this.setHovered(outfit.name));
+        card.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && this.setHovered(null));
 
         const tick = iconButton("dw-hanger__tick", "check", t("outfits.tick", { name: outfit.name }), () => this.toggleSelected(outfit.name));
         tick.title = t("outfits.select");
@@ -472,12 +497,12 @@ export class WardrobeScreen extends Screen {
         else {
             card.append(
                 el("p", "dw-chosen__none", t("outfits.none_title")),
-                el("p", "dw-chosen__text", t("outfits.pick_one")),
+                el("p", "dw-chosen__text", t(touchOnly() ? "outfits.pick_one_touch" : "outfits.pick_one")),
                 button("dw-btn dw-btn--line", t("outfits.open_studio"), "palette", () => this.studio(null)),
                 this.padlockRow()
             );
         }
-        column.replaceChildren(card, el("p", "dw-chosen__hint", t("outfits.hover_hint")));
+        column.replaceChildren(card, el("p", "dw-chosen__hint", t(touchOnly() ? "outfits.hover_hint_touch" : "outfits.hover_hint")));
     }
 
     private chosenOutfit(card: HTMLElement, outfit: Outfit): void {
@@ -506,7 +531,7 @@ export class WardrobeScreen extends Screen {
         pieces.title = t("outfits.options_hint");
         pair.append(pieces, button("dw-btn dw-btn--line", t("outfits.studio"), "palette", () => this.studio(outfit.name)));
         card.append(pair);
-        if (count) card.append(button("dw-btn dw-btn--line", t("outfits.filtered_copy"), "save", () => void this.afterAsync(saveFilteredCopy(this.target, outfit))));
+        if (copyChoiceCount(outfit.name)) card.append(button("dw-btn dw-btn--line", t("outfits.filtered_copy"), "save", () => void this.afterAsync(saveFilteredCopy(this.target, outfit))));
         card.append(this.padlockRow(), el("p", "dw-chosen__note", t(allowed ? "outfits.locked_note" : "outfits.no_permission")));
     }
 
@@ -524,7 +549,11 @@ export class WardrobeScreen extends Screen {
         });
         const ok = button("dw-btn dw-btn--gold", t("outfits.confirm_ok"), undefined, () => this.wear(outfit));
         buttons.append(cancel, ok);
-        box.append(el("p", "dw-confirm__ask", question), el("p", "dw-confirm__note", note), buttons);
+        const pick = el("button", "dw-confirm__pick", t("outfits.confirm_pick"));
+        pick.type = "button";
+        pick.title = t("outfits.options_hint");
+        pick.addEventListener("click", () => void this.slotOptions(outfit, true));
+        box.append(el("p", "dw-confirm__ask", question), el("p", "dw-confirm__note", note), pick, buttons);
         queueMicrotask(() => ok.focus({ preventScroll: true }));
         return box;
     }
@@ -555,13 +584,14 @@ export class WardrobeScreen extends Screen {
         this.refresh();
     }
 
-    private async slotOptions(outfit: Outfit): Promise<void> {
+    /** From the wear question (`fromConfirm`), the question stays open after. */
+    private async slotOptions(outfit: Outfit, fromConfirm = false): Promise<void> {
         const items = outfitItems(outfit);
         if (!items) {
             toasts.error({ message: t("toasts.outfit_unreadable") });
             return;
         }
-        this.confirming = false;
+        this.confirming = fromConfirm;
         await openSlotOptions(this.target, outfit.name, items as unknown as Record<string, unknown>[]);
         this.refresh();
     }

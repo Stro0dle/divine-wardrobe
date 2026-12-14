@@ -5,7 +5,7 @@
 import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { icon } from "./icons";
 import { logger } from "@/sdk/log";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, computeBox, type Anchor, type Placement } from "./layout";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, computeBox, sizeUnit, type Anchor, type Placement } from "./layout";
 import { ensureStyles } from "./styles";
 import { uiTexts } from "./texts";
 
@@ -266,12 +266,23 @@ export abstract class Screen {
         this.pageRun = null;
         this.buildShell();
         this.listen(window, "resize", () => this.relayout());
+        if (typeof MainCanvas !== "undefined" && MainCanvas?.canvas) this.scaleShellText(MainCanvas.canvas.getBoundingClientRect());
         this.onLoad?.();
+    }
+
+    /** A shell that hides BC's whole canvas: nothing is painted under it. */
+    protected get opaqueShell(): boolean {
+        return false;
+    }
+
+    /** How much larger the shell's text is than designed, for this canvas size (CSS px). Small screens can ask for more. */
+    protected shellTextScale(_canvas: DOMRect): number {
+        return 1;
     }
 
     /** Called every frame. */
     public run(): void {
-        Screen.paintBackdrop();
+        if (!this.opaqueShell) Screen.paintBackdrop();
         for (const refresh of this.root.refreshers) refresh();
         if (this.pageScope) for (const refresh of this.pageScope.refreshers) refresh();
         this.onRun?.();
@@ -314,17 +325,30 @@ export abstract class Screen {
                 Object.assign(element.style, computeBox(placement, canvas, viewport, positioned));
             }
         }
+        this.scaleShellText(canvas);
     }
 
-    /** Painted on BC's canvas under the shell; later canvas draws show on top. */
+    private scaleShellText(canvas: DOMRect): void {
+        if (!this.shellElement || canvas.width === 0) return;
+        const scale = this.shellTextScale(canvas);
+        this.shellElement.style.fontSize = `${Math.round(SHELL_FONT_SIZE * sizeUnit(canvas) * scale * 100) / 100}px`;
+        this.shellElement.classList.toggle("dw-shell--compact", scale !== 1);
+    }
+
+    private static backdrop: { ctx: CanvasRenderingContext2D; fill: CanvasGradient } | null = null;
+
+    /** Painted on BC's canvas under the shell; later canvas draws show on top. The gradient is made once per canvas. */
     private static paintBackdrop(): void {
         if (typeof MainCanvas === "undefined" || !MainCanvas) return;
         const ctx = MainCanvas;
+        if (Screen.backdrop?.ctx !== ctx) {
+            const fill = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+            fill.addColorStop(0, "#ddd0b4");
+            fill.addColorStop(1, "#d1c2a2");
+            Screen.backdrop = { ctx, fill };
+        }
         ctx.save();
-        const light = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-        light.addColorStop(0, "#ddd0b4");
-        light.addColorStop(1, "#d1c2a2");
-        ctx.fillStyle = light;
+        ctx.fillStyle = Screen.backdrop.fill;
         ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
         ctx.restore();
     }

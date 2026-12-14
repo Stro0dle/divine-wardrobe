@@ -133,6 +133,10 @@ const CSS = `
 }
 .dw-armoire .dw-rack__empty { grid-column: 1 / -1; margin: 2em 0 0; text-align: center; font-size: 0.73em; color: var(--cream-2); }
 .dw-armoire .dw-hanger { position: relative; min-width: 0; }
+/* Hangers out of view skip layout and paint: a folder of hundreds stays quick to redraw. Only where their rings and shadows can still overflow. */
+@supports (overflow-clip-margin: 1em) {
+    .dw-armoire .dw-hanger { content-visibility: auto; contain-intrinsic-size: auto 5.6em; overflow-clip-margin: 1em; }
+}
 .dw-armoire .dw-hanger__card {
     width: 100%; display: flex; flex-direction: column; align-items: center; padding: 0; border: none; background: none;
     cursor: pointer; text-align: left; color: inherit;
@@ -232,6 +236,11 @@ const CSS = `
 .dw-armoire .dw-confirm { display: flex; flex-direction: column; gap: 0.45em; padding: 0.64em 0.64em 0.55em 0.73em; border-radius: 0.45em; background: var(--velvet); color: var(--cream); }
 .dw-armoire .dw-confirm__ask { margin: 0; font-size: 0.73em; font-weight: 600; }
 .dw-armoire .dw-confirm__note { margin: 0; font-size: 0.59em; line-height: 1.4; color: #d9c8a8; }
+.dw-armoire .dw-confirm__pick {
+    align-self: flex-start; padding: 0; border: none; background: none; font: inherit; font-size: 0.59em; color: var(--cream);
+    text-decoration: underline; text-underline-offset: 0.2em; text-decoration-color: var(--velvet-line); cursor: pointer;
+}
+.dw-armoire .dw-confirm__pick:hover { text-decoration-color: currentColor; }
 .dw-armoire .dw-confirm__buttons { display: flex; gap: 0.36em; }
 .dw-armoire .dw-confirm .dw-btn { height: 2.93em; }
 .dw-armoire .dw-confirm .dw-btn--ghost { color: var(--cream); font-weight: 500; box-shadow: inset 0 0 0 0.07em var(--velvet-line); }
@@ -425,6 +434,32 @@ const CSS = `
 .dw-armoire .dw-meter__fill { height: 100%; border-radius: 0.27em; background: linear-gradient(var(--brass-hi), var(--brass-edge)); }
 .dw-armoire .dw-cell__strong { margin: 0; font-size: 0.64em; color: var(--ink-2); }
 .dw-armoire .dw-cell__version { margin: 0; font-size: 0.68em; color: var(--ink-2); }
+
+/* Compact (small screens, text 1.4x): fewer columns, the mirror narrower, and off the pages where it only decorates. */
+.dw-armoire.dw-shell--compact .dw-wardrobe { grid-template-columns: minmax(0, 1fr) 16.5em 12.5em; gap: 0.64em; }
+.dw-armoire.dw-shell--compact .dw-rack { padding: 0.64em; gap: 0.5em; }
+.dw-armoire.dw-shell--compact .dw-rack__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7em 0.55em; }
+.dw-armoire.dw-shell--compact .dw-rack__tools .dw-btn--gold span { display: none; }
+.dw-armoire.dw-shell--compact .dw-rack__tools .dw-btn--gold { width: 2.94em; padding: 0; }
+.dw-armoire.dw-shell--compact .dw-hanger__paper { padding-left: 2.5em; }
+.dw-armoire.dw-shell--compact .dw-hanger__tick { top: 2.7em; left: 0.5em; width: 1.45em; height: 1.45em; }
+.dw-armoire.dw-shell--compact .dw-hanger__tick svg { width: 0.85em; height: 0.85em; }
+.dw-armoire.dw-shell--compact .dw-recents .dw-kicker { display: none; }
+.dw-armoire.dw-shell--compact .dw-chosen__card { padding: 1.5em 0.9em 0.9em; }
+.dw-armoire.dw-shell--compact .dw-mirror { padding: 0.5em; }
+.dw-armoire.dw-shell--compact .dw-mirror__frame { padding: 0.45em; }
+.dw-armoire.dw-shell--compact .dw-mirror__hint { display: none; }
+.dw-armoire.dw-shell--compact :is(.dw-drawers-page, .dw-vault-page) { grid-template-columns: minmax(0, 1fr); }
+.dw-armoire.dw-shell--compact :is(.dw-drawers-page, .dw-vault-page) > .dw-mirror { display: none; }
+.dw-armoire.dw-shell--compact .dw-commode { padding: 0.9em 1.1em; }
+.dw-armoire.dw-shell--compact .dw-commode__body { gap: 1.1em; }
+.dw-armoire.dw-shell--compact .dw-chest { flex-basis: 27em; }
+.dw-armoire.dw-shell--compact .dw-vault:not(.dw-vault--current) { display: none; }
+.dw-armoire.dw-shell--compact .dw-chosen__hint { display: none; }
+.dw-armoire.dw-shell--compact .dw-confirm__pick { padding: 0.45em 0; font-size: 0.68em; }
+.dw-armoire.dw-shell--compact .dw-brand { width: auto; }
+.dw-armoire.dw-shell--compact .dw-brand__subtitle { display: none; }
+.dw-armoire .dw-hanger__card, .dw-armoire .dw-tile, .dw-armoire .dw-slip { touch-action: manipulation; }
 
 @media (prefers-reduced-motion: reduce) {
     .dw-armoire .dw-btn:active:not(:disabled) { transform: none; }

@@ -25,7 +25,7 @@ N'utilise qu'une des deux méthodes.
 
 - **Tenues** : sauver ce qui est porté (entraves, cadenas, crafts, couleurs, calques), le porter, renommer, réordonner, chercher, copier son code.
 - **Aperçu** : survoler une tenue la montre sur le personnage avant de la porter.
-- **Choisir les objets** : pour chaque tenue, choisir les entraves, vêtements, cosplay, cheveux et corps mis sur la personne habillée.
+- **Choisir les objets** : pour chaque tenue, choisir emplacement par emplacement ce qui va sur la personne habillée (vêtements, cosplay, cheveux, corps, entraves, collier, piercings, cadenas) et ce qu'elle garde. Les entraves qu'elle porte et que la tenue n'a pas restent, sauf si tu les coches pour les retirer. « Tout de la tenue » et « Tout garder » règlent tout d'un coup. Aussi accessible depuis la question « L'enfiler ? ».
 - **Crafts** : les objets craftés gardent leur type, leurs effets et leurs calques sauvés au lieu de revenir aux réglages du craft.
 - **Cadenas** : remplacer les cadenas de la tenue (combinaison, mot de passe, minuterie) en la portant ou en copiant son code.
 - **Dossiers** : ranger les tenues et en déplacer plusieurs d'un coup.

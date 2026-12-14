@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureItems, filteredItems, lockTypesOf, normalizeItem, partialCraft, restoreProperties, sameCraft, sectionOf, shouldApplyGroup } from "@/outfits/apply";
+import { captureItems, filteredItems, groupsToEmpty, lockTypesOf, normalizeItem, partialCraft, restoreProperties, sameCraft, sectionOf, shouldApplyGroup } from "@/outfits/apply";
 import type { OutfitItem } from "@/outfits/types";
 
 const crafter = { name: "Me", number: 1 };
@@ -185,5 +185,24 @@ describe("saving", () => {
             MemberNumber: 2
         } as unknown as Character;
         expect(captureItems(her).map((item) => item.Name)).toEqual(["HairFront7", "Eyes5", "Dress"]);
+    });
+});
+
+describe("what wearing empties", () => {
+    const worn = (Group: string, Category: string, flags: Partial<AssetGroup> = {}) =>
+        ({ Asset: { Name: "Worn", Group: { Name: Group, Category, ...flags } } }) as unknown as Item;
+    const wearing = [worn("Cloth", "Appearance", { Clothing: true }), worn("ItemArms", "Item"), worn("ItemNeck", "Item"), worn("ItemVulvaPiercings", "Item")];
+    const outfit: OutfitItem[] = [{ Name: "Rope", Group: "ItemNeck" }];
+
+    it("keeps worn restraints the outfit has nothing for, unless taken off", () => {
+        stubGroups();
+        expect([...groupsToEmpty(wearing, outfit, () => true)].sort()).toEqual(["Cloth", "ItemNeck"]);
+        expect([...groupsToEmpty(wearing, outfit, () => true, new Set(["ItemArms"]))].sort()).toEqual(["Cloth", "ItemArms", "ItemNeck"]);
+    });
+
+    it("never takes off a slot the outfit fills but the player kept", () => {
+        stubGroups();
+        const keepNeck = (group: string) => group !== "ItemNeck";
+        expect([...groupsToEmpty(wearing, outfit, keepNeck, new Set(["ItemNeck"]))]).toEqual(["Cloth"]);
     });
 });

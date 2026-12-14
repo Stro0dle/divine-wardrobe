@@ -6,7 +6,7 @@ import { el } from "@/sdk/ui/screen";
 import { blocksCosplay, groupOf, isOwnCharacter, lockTypesOf, normalizeItem, sameCraft, sectionOf, type Section } from "@/outfits/apply";
 import { modSlotOf } from "@/outfits/modSlots";
 import { padlockSession } from "@/outfits/padlocks";
-import { lockSkipsOf, session, togglesOf } from "@/outfits/session";
+import { lockSkipsOf, session, takeOffOf, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
 import { padlockName } from "./padlockDialog";
 import { previewToggles } from "./preview";
@@ -17,6 +17,8 @@ interface Slot {
     section: Section
     outfitItem: string | null
     wornItem: string | null
+    /** A worn restraint, collar or piercing the outfit has nothing for: kept, unless taken off. */
+    extra: boolean
     /** Why nothing can change here, if so. "missing": a clothing add-on's slot, that add-on not loaded. */
     fixed: "locked" | "untouched" | "missing" | null
     /** The add-on a missing slot needs. */
@@ -82,7 +84,7 @@ function sortKey(group: string): [string, string] {
     return source ? [sortKey(source)[0], bare] : [bare, ""];
 }
 
-/** Restraints: only those the outfit has. Appearance: what the outfit or the wearer fills; on someone else, clothing only, cosplay only if she allows it. */
+/** What the outfit or the wearer fills; on someone else, no hair or body, and cosplay only if she allows it. */
 function listed(target: Character, group: string, own: boolean): boolean {
     const asset = groupOf(group);
     if (!asset) {
@@ -101,20 +103,22 @@ function listed(target: Character, group: string, own: boolean): boolean {
 function slotsOf(target: Character, items: OutfitItem[]): Slot[] {
     const own = isOwnCharacter(target);
     const saved = new Map(items.filter((item) => item?.Group && item.Name && listed(target, item.Group, own)).map((item) => [item.Group, item]));
-    const wornGroups = target.Appearance.filter((item) => item.Asset.Group.Category === "Appearance" && listed(target, item.Asset.Group.Name, own)).map((item) => item.Asset.Group.Name);
+    const wornGroups = target.Appearance.filter((item) => listed(target, item.Asset.Group.Name, own)).map((item) => item.Asset.Group.Name);
     return [...new Set([...saved.keys(), ...wornGroups])]
         .map((group) => ({ group, outfitItem: saved.get(group), wornItem: InventoryGet(target, group as AssetGroupName) ?? undefined }))
         .filter(({ outfitItem, wornItem }) => !identical(outfitItem, wornItem))
         .map(({ group, outfitItem, wornItem }) => {
             const locked = !!wornItem && InventoryItemHasEffect(wornItem, "Lock");
+            const extra = !outfitItem && groupOf(group)?.Category === "Item";
             return {
                 group,
                 label: slotLabel(group),
                 section: sectionOf(group),
                 outfitItem: outfitItem ? itemLabel(outfitItem, target.AssetFamily) : null,
                 wornItem: wornItem ? wornLabel(wornItem) : null,
-                // Only clothing slots (cosplay included) are emptied when the outfit leaves them empty.
-                fixed: !groupOf(group) ? "missing" : locked ? "locked" : !outfitItem && !groupOf(group)?.Clothing ? "untouched" : null,
+                extra,
+                // Hair and body the outfit leaves empty cannot be emptied.
+                fixed: !groupOf(group) ? "missing" : locked ? "locked" : !outfitItem && !extra && !groupOf(group)?.Clothing ? "untouched" : null,
                 mod: groupOf(group) ? undefined : modSlotOf(group)?.mod
             } satisfies Slot;
         })
@@ -149,11 +153,13 @@ export function openSlotOptions(target: Character, outfitName: string, rawItems:
     const items = rawItems.map(normalizeItem);
     const toggled = new Set(togglesOf(outfitName));
     const lockSkips = new Set(lockSkipsOf(outfitName));
+    const takeOff = new Set(takeOffOf(outfitName));
     const slots = slotsOf(target, items);
     const choices: Choices = {
-        taken: (slot) => (optIn(slot.section) ? toggled.has(slot.group) : !toggled.has(slot.group)),
+        taken: (slot) => (slot.extra ? takeOff.has(slot.group) : optIn(slot.section) ? toggled.has(slot.group) : !toggled.has(slot.group)),
         setTaken: (slot, take) => {
-            if (optIn(slot.section) === take) toggled.add(slot.group);
+            if (slot.extra) void (take ? takeOff.add(slot.group) : takeOff.delete(slot.group));
+            else if (optIn(slot.section) === take) toggled.add(slot.group);
             else toggled.delete(slot.group);
         },
         lockTaken: (lock) => !lockSkips.has(lock),
@@ -161,15 +167,13 @@ export function openSlotOptions(target: Character, outfitName: string, rawItems:
         repaints: [],
         repaint: () => {
             choices.repaints.forEach((paint) => paint());
-            previewToggles(outfitName, toggled, lockSkips);
+            previewToggles(outfitName, { toggles: toggled, lockSkips, takeOff });
         }
     };
 
     const own = isOwnCharacter(target);
-    const categories = [
-        ...SECTIONS.filter((section) => own || OTHERS_SECTIONS.has(section)).map((section) => slotCategory(section, slots.filter((slot) => slot.section === section), choices)),
-        lockCategory(lockTypesOf(items), items, choices)
-    ];
+    const slotCategories = SECTIONS.filter((section) => own || OTHERS_SECTIONS.has(section)).map((section) => slotCategory(section, slots.filter((slot) => slot.section === section), choices));
+    const categories = [...slotCategories, lockCategory(lockTypesOf(items), items, choices)];
 
     const view = el("div", "dw-slots");
     // Each view brings its own rows: the repaints of the one left behind go with it.
@@ -180,7 +184,7 @@ export function openSlotOptions(target: Character, outfitName: string, rawItems:
     };
     const showOverview = (): void => {
         choices.repaints = [];
-        show(overview(categories, choices, (category) => {
+        show(overview(categories, slotCategories, choices, (category) => {
             choices.repaints = [];
             show(detail(category, choices, showOverview));
         }));
@@ -197,7 +201,7 @@ export function openSlotOptions(target: Character, outfitName: string, rawItems:
             className: "dw-modal-overlay--beside",
             body: [t("options.intro", { target: CharacterNickname(target) }), view, legend()],
             buttons: [
-                { text: t("options.reset"), variant: "secondary", validate: () => (toggled.clear(), lockSkips.clear(), choices.repaint(), false) },
+                { text: t("options.reset"), variant: "secondary", validate: () => (toggled.clear(), lockSkips.clear(), takeOff.clear(), choices.repaint(), false) },
                 { text: t("common.cancel"), variant: "secondary", onClick: () => close(false) },
                 {
                     text: t("common.done"),
@@ -206,6 +210,8 @@ export function openSlotOptions(target: Character, outfitName: string, rawItems:
                         else session.toggles.delete(outfitName);
                         if (lockSkips.size) session.lockSkips.set(outfitName, lockSkips);
                         else session.lockSkips.delete(outfitName);
+                        if (takeOff.size) session.takeOff.set(outfitName, takeOff);
+                        else session.takeOff.delete(outfitName);
                         close(true);
                     }
                 }
@@ -255,8 +261,25 @@ function toggleAll(category: Category, choices: Choices): void {
     choices.repaint();
 }
 
-function overview(categories: Category[], choices: Choices, open: (category: Category) => void): HTMLElement {
+/** Every item slot at once: all from the outfit (worn extras taken off), or all kept as worn. Padlocks stay as chosen. */
+function quickChoices(slotCategories: Category[], choices: Choices): HTMLElement {
+    const bar = el("div", "dw-cats__quick");
+    for (const take of [true, false]) {
+        const quick = el("button", "dw-button dw-button--ghost", t(take ? "options.take_everything" : "options.keep_everything"));
+        quick.type = "button";
+        quick.addEventListener("click", () => {
+            slotCategories.forEach((category) => category.setAll(take));
+            choices.repaint();
+        });
+        bar.append(quick);
+    }
+    return bar;
+}
+
+function overview(categories: Category[], slotCategories: Category[], choices: Choices, open: (category: Category) => void): HTMLElement {
+    const root = el("div", "dw-slots__overview");
     const list = el("div", "dw-cats");
+    root.append(quickChoices(slotCategories, choices), list);
     for (const category of categories) {
         const row = el("div", "dw-cat");
         const label = el("label", "dw-cat__label");
@@ -282,7 +305,7 @@ function overview(categories: Category[], choices: Choices, open: (category: Cat
             summary.textContent = off ?? t("options.taken_count", { taken, total: editable });
         });
     }
-    return list;
+    return root;
 }
 
 function detail(category: Category, choices: Choices, back: () => void): HTMLElement {

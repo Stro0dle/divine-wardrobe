@@ -9,7 +9,7 @@ import { applyItems, blocksCosplay, captureItems, filteredItems, isOwnCharacter,
 import { decodeCode, encodeItems } from "@/outfits/codes";
 import { checkName, deleteEverything, deleteOutfits, findOutfit, freeSlots, importFromBcom, nameConflict, readBackup, renameOutfit, restoreBackup, restoreConflicts, saveOutfit, type NameKind, type RestoreMode } from "@/outfits/library";
 import { padlockSession } from "@/outfits/padlocks";
-import { clearChoices, lockSkipsOf, session, togglesOf } from "@/outfits/session";
+import { clearChoices, lockSkipsOf, session, takeOffOf, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
 
 /** Runs a store change; a failed save (storage full...) shows a toast instead of throwing. */
@@ -235,6 +235,7 @@ export function wear(target: Character, outfit: Outfit): boolean {
             shouldApply: shouldApplyGroup(isOwnCharacter(target), toggles, !!outfit.isHairOnly, blocksCosplay(target)),
             padlock: padlockSession.choice,
             skipLocks,
+            takeOff: focused ? takeOffOf(outfit.name) : undefined,
             refresh: "push"
         });
     } catch (error) {
