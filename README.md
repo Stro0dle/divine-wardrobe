@@ -27,7 +27,7 @@ Use only one of the two.
 - **Mirror**: click a hanger, or hover it with a mouse, to try the outfit on the character. Nothing changes until you put it on. Restraints and poses show as they would be.
 - **Put it on**: double-click a hanger, or use "Put it on". It asks first, and anything locked on the character stays as it is.
 - **Search**, **rename**, **delete**, **copy the code** of an outfit, or **reorder** the rail (move earlier / later).
-- **Tick several outfits** to move them to another drawer or delete them at once.
+- **Tick several outfits** to move them to another drawer (or a new one, created on the spot) or delete them at once. The tick button in the toolbar turns on selection mode, where every click ticks; "Tick all" takes every outfit on the rail, or only the search's results; shift-click ticks a whole range.
 - **Recent drawers** sit under the rail for quick switching.
 - **Copy the current outfit's code** without saving it.
 - Each outfit shows what it holds: number of items, padlocks, hair only, body only.
@@ -51,10 +51,13 @@ When wearing an outfit or copying its code, keep the original locks, remove them
 - **Combination**: 4 digits, random or your own.
 - **Password**: letters, random or your own, with a hint.
 - **Timer**: duration, what happens when time is up (keep the item, remove it, random), whether others can add or remove time, whether the time left shows.
+- **[Divine Padlock](https://github.com/Stro0dle/divine-padlock)**: offered when that mod is loaded, on yourself or on someone running it who lets you lock her. Its keyholders, timer and other settings are set in Divine Padlock afterwards.
+
+Outfits saved with a Divine Padlock keep it: worn again with "Keep", it goes back on as a Divine Padlock (as an exclusive padlock where that mod isn't running). "Choose items" lists it as its own lock.
 
 ### Drawers (folders)
 
-- Create, rename and delete drawers (a drawer must be empty to be deleted). "Main" is the default drawer, always first.
+- Create, rename and delete drawers (a drawer must be empty to be deleted). "Main" is the default drawer, always first. It can be renamed to anything (pen button on the drawer); typing "Main" again gives it back its usual name. Only the name shown changes, so backups and BC Outfit Manager still see "Main".
 - **Pin** drawers to keep them at the top.
 - **Sort** A → Z, by recent use or by size, **search** them, or **jump to a letter**.
 - Typing a name that doesn't exist offers to create that drawer.

@@ -9,12 +9,13 @@ export type NameCheck = { name: string } | { error: "empty" | "too_long" | "rese
 
 const FORBIDDEN = /[<>:"/\\|?*\x00-\x1f]/g;
 
-export function checkName(raw: string, kind: NameKind): NameCheck {
+/** `allowReserved`: for a name that is only shown (the default drawer's), never used as a key. */
+export function checkName(raw: string, kind: NameKind, allowReserved = false): NameCheck {
     const name = raw.replace(FORBIDDEN, "").trim();
     const max = kind === "folder" ? LIMITS.folderName : LIMITS.outfitName;
     if (!name) return { error: "empty" };
     if (name.length > max) return { error: "too_long", max };
-    if (RESERVED_NAMES.includes(name.toLowerCase())) return { error: "reserved" };
+    if (!allowReserved && RESERVED_NAMES.includes(name.toLowerCase())) return { error: "reserved" };
     return { name };
 }
 
@@ -125,6 +126,20 @@ export function createFolder(name: string): void {
     });
 }
 
+/** The name the player gave the default drawer, or null for the translated default. */
+export function mainFolderName(): string | null {
+    const name = store().settings.mainFolderName;
+    return typeof name === "string" && name.trim() ? name : null;
+}
+
+/** Renames the default drawer for display only: its outfits stay in `MAIN_FOLDER` (BCOM and backups rely on it). Null goes back to the default name. */
+export function setMainFolderName(name: string | null): void {
+    commit((wardrobe) => {
+        if (name) wardrobe.settings.mainFolderName = name;
+        else delete wardrobe.settings.mainFolderName;
+    });
+}
+
 export function renameFolder(from: string, to: string): void {
     commit((wardrobe) => {
         wardrobe.folders = wardrobe.folders.map((folder) => (folder === from ? to : folder));
@@ -175,6 +190,8 @@ export function restoreBackup(incoming: WardrobeStore, mode: RestoreMode): numbe
         const outfits = [...kept, ...added].slice(0, LIMITS.outfits);
         wardrobe.outfits = outfits;
         wardrobe.folders = [...new Set([MAIN_FOLDER, ...(mode === "replace" ? [] : wardrobe.folders), ...incoming.folders])];
+        const mainName = incoming.settings.mainFolderName;
+        if (typeof mainName === "string" && mainName.trim() && (mode === "replace" || !wardrobe.settings.mainFolderName)) wardrobe.settings.mainFolderName = mainName;
         return Math.max(0, outfits.length - kept.length);
     });
     if (!folderExists(session.folder)) session.folder = MAIN_FOLDER;

@@ -5,7 +5,7 @@ import { showModal } from "@/sdk/ui/modal";
 import { el } from "@/sdk/ui/screen";
 import { blocksCosplay, groupOf, isOwnCharacter, lockTypesOf, normalizeItem, sameCraft, sectionOf, type Section } from "@/outfits/apply";
 import { modSlotOf } from "@/outfits/modSlots";
-import { padlockSession } from "@/outfits/padlocks";
+import { padlockSession, savedLockName } from "@/outfits/padlocks";
 import { lockSkipsOf, session, takeOffOf, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
 import { padlockName } from "./padlockDialog";
@@ -241,7 +241,7 @@ function slotCategory(section: Section, slots: Slot[], choices: Choices): Catego
 function lockCategory(locks: string[], items: OutfitItem[], choices: Choices): Category {
     const keeping = padlockSession.choice === "keep";
     const editable = keeping ? locks : [];
-    const uses = (lock: string) => items.filter((item) => item.Property?.LockedBy === lock).length;
+    const uses = (lock: string) => items.filter((item) => savedLockName(item.Property) === lock).length;
     return {
         title: t("options.sections.locks"),
         rows: () => editable.map((lock) => lockRow(lock, uses(lock), choices)),

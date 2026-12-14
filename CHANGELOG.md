@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Divine Padlock: offered among the padlocks when that mod is loaded (on yourself, or on someone running it who lets you lock her). Outfits saved with one put it back as a Divine Padlock; "Choose items" lists it as its own lock; codes carry it the way that mod sends it.
+
+- Selecting several outfits: a selection mode in the toolbar (every click ticks), "Tick all" / "Untick all" (the search's results only, when searching), shift-click for a range, and "New drawer…" in "Move to" to create one and move the outfits into it.
+
+- The default drawer ("Main") can be renamed to anything; typing "Main" again gives it back its usual name. Its outfits stay in "Main" for BC Outfit Manager and backups, and backups carry the new name.
+
 - Mirror: outfits with an edging vibrator or chastity belt no longer crash the game while being previewed (with WCE, ECHS and other arousal-meter mods).
 
 - Outfit list: the tick is a checkbox with a tooltip (it ticks several outfits to move or delete); while some are ticked, clicking a row ticks it; the outfit shown is in bold.

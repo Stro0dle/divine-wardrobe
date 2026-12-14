@@ -7,7 +7,7 @@ import { toasts } from "@/sdk/ui/toasts";
 import { exportStore, outfitItems, outfitCode, store, type Outfit, type WardrobeStore } from "@/storage/store";
 import { applyItems, blocksCosplay, captureItems, filteredItems, isOwnCharacter, normalizeItem, sectionOf, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
 import { decodeCode, encodeItems } from "@/outfits/codes";
-import { checkName, deleteEverything, deleteOutfits, findOutfit, freeSlots, importFromBcom, nameConflict, readBackup, renameOutfit, restoreBackup, restoreConflicts, saveOutfit, type NameKind, type RestoreMode } from "@/outfits/library";
+import { checkName, deleteEverything, deleteOutfits, findOutfit, folderExists, freeSlots, importFromBcom, mainFolderName, nameConflict, readBackup, renameOutfit, restoreBackup, restoreConflicts, saveOutfit, type NameKind, type RestoreMode } from "@/outfits/library";
 import { padlockSession } from "@/outfits/padlocks";
 import { clearChoices, lockSkipsOf, session, takeOffOf, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
@@ -23,16 +23,19 @@ export function guarded<T>(change: () => T): T | null {
     }
 }
 
-export const folderLabel = (folder: string) => (folder === MAIN_FOLDER ? t("folders.main") : folder);
+export const folderLabel = (folder: string) => (folder === MAIN_FOLDER ? mainFolderName() ?? t("folders.main") : folder);
+
+/** Why `name` cannot go on another drawer: a drawer has it, or the default drawer shows it. */
+export const drawerNameTaken = (name: string): string | null => (folderExists(name) || name === folderLabel(MAIN_FOLDER) ? t("names.folder_exists") : null);
 
 /** Asks until the name is valid or the player cancels. `taken` returns why a valid name is refused. */
-export async function askName(message: string, kind: NameKind, options: { value?: string; taken?: (name: string) => string | null } = {}): Promise<string | null> {
+export async function askName(message: string, kind: NameKind, options: { value?: string; taken?: (name: string) => string | null; allowReserved?: boolean } = {}): Promise<string | null> {
     let prompt = message;
     let value = options.value ?? "";
     for (;;) {
         const answer = await promptDialog(prompt, { value, maxLength: kind === "folder" ? LIMITS.folderName : LIMITS.outfitName });
         if (answer === null) return null;
-        const check = checkName(answer, kind);
+        const check = checkName(answer, kind, options.allowReserved);
         const problem = "name" in check ? options.taken?.(check.name) ?? null : t(`names.${check.error}`, { max: check.max ?? 0 });
         if ("name" in check && !problem) return check.name;
         prompt = `${problem}\n${message}`;

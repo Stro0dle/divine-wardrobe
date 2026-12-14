@@ -176,7 +176,10 @@ const CSS = `
     display: flex; align-items: center; gap: 0.45em; padding: 0.36em 0.45em 0.36em 0.73em; border-radius: 0.45em;
     background: var(--paper); box-shadow: 0 0 0 0.09em var(--brass);
 }
+.dw-armoire .dw-rack__bulk { flex-wrap: wrap; }
 .dw-armoire .dw-rack__bulk[hidden] { display: none; }
+.dw-armoire .dw-square--plain[aria-pressed="true"] { background: var(--brass); color: var(--ink); }
+.dw-armoire .dw-square--plain[aria-pressed="true"]:hover:not(:disabled) { background: #d4ae56; }
 .dw-armoire .dw-rack__bulk-count { flex: 1; min-width: 0; font-size: 0.68em; font-weight: 600; }
 .dw-armoire .dw-rack__bulk label { display: flex; align-items: center; gap: 0.36em; font-size: 0.64em; color: var(--ink-3); }
 .dw-armoire .dw-rack__bulk label select.dw-pick { font-size: 1em; }

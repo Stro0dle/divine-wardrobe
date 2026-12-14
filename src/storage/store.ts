@@ -16,6 +16,8 @@ export interface WardrobeSettings {
     lastVersion?: string
     /** Folders shown first in the chest of drawers. */
     pinnedFolders?: string[]
+    /** Name shown for the default drawer; its outfits keep `MAIN_FOLDER` as their folder. */
+    mainFolderName?: string
     [key: string]: unknown
 }
 

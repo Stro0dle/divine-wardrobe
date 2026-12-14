@@ -8,10 +8,35 @@ const BASE_PADLOCKS = [
     "HighSecurityPadlock", "CombinationPadlock", "SafewordPadlock", "PasswordPadlock", "TimerPasswordPadlock"
 ];
 
+/**
+ * Divine Padlock (a separate mod): picked by its own lock asset, worn as a BC base lock marked `UltimatePadlock`.
+ * Its settings (keyholders, timer...) live in that mod, not on the item.
+ */
+export const DIVINE_PADLOCK = "UltimatePadlock";
+const DIVINE_MARKER = "UltimatePadlock";
+const DIVINE_BASE_LOCKS = new Set(["ExclusivePadlock", "LoversPadlock", "OwnerPadlock", "MistressPadlock"]);
+
 export const LOCK_PROPERTIES = [
     "LockedBy", "LockMemberNumber", "LockMemberName", "LockMessage", "EnableRandomInput", "RemoveItem", "ShowTimer",
-    "CombinationNumber", "Password", "Hint", "LockSet", "LockPickSeed", "MemberNumberList", "RemoveTimer", "MemberNumberListKeys"
+    "CombinationNumber", "Password", "Hint", "LockSet", "LockPickSeed", "MemberNumberList", "RemoveTimer", "MemberNumberListKeys", DIVINE_MARKER
 ] as const;
+
+/** The lock a saved item carries: `DIVINE_PADLOCK` for a marked base lock, else BC's `LockedBy`. */
+export function savedLockName(property: ItemProperties | undefined): string | undefined {
+    const lock = property?.LockedBy;
+    if (!lock) return undefined;
+    return (property as Record<string, unknown>)[DIVINE_MARKER] === true && DIVINE_BASE_LOCKS.has(lock) ? DIVINE_PADLOCK : lock;
+}
+
+const divinePadlockLoaded = () => typeof AssetGet === "function" && !!AssetGet("Female3DCG", "ItemMisc", DIVINE_PADLOCK as AssetName);
+
+/** Divine Padlock locks the player, and others running it (it shares its state on their character). */
+export function acceptsDivinePadlock(target: Character): boolean {
+    if (!divinePadlockLoaded()) return false;
+    const runsIt = target.IsPlayer() || !!(target as { UltimatePadlock?: unknown }).UltimatePadlock;
+    // Divine Padlock answers this check with its own rule (who may lock whom).
+    return runsIt && !InventoryIsPermissionBlocked(target, DIVINE_PADLOCK as AssetName, "ItemMisc");
+}
 
 export interface TimerConfig {
     /** Milliseconds. */
@@ -77,7 +102,8 @@ export function padlockChoices(target: Character): PadlockChoice[] {
     const locks = [...BASE_PADLOCKS];
     if (DialogCanUseLoverLockOn(target)) locks.push("LoversPadlock", "LoversTimerPadlock");
     if (DialogCanUseOwnerLockOn(target)) locks.push("OwnerPadlock");
-    return ["keep", "none", ...locks.filter((lock) => isLockAllowed(target, lock))];
+    const divine = acceptsDivinePadlock(target) ? [DIVINE_PADLOCK] : [];
+    return ["keep", "none", ...divine, ...locks.filter((lock) => isLockAllowed(target, lock))];
 }
 
 /** Lock settings of `lock` from the session configuration, ready to merge into item properties. */
@@ -121,12 +147,14 @@ export function withPadlock(property: ItemProperties | undefined, choice: Padloc
         return Object.keys(stripped).length ? stripped : undefined;
     }
     const base = stripLock(property ?? {});
+    // In a code, a Divine Padlock is what that mod sends itself: an exclusive padlock with its marker.
+    const divine = choice === DIVINE_PADLOCK;
     return {
         ...base,
         Effect: [...(base.Effect ?? []), "Lock"],
-        LockedBy: choice as AssetLockType,
+        LockedBy: (divine ? "ExclusivePadlock" : choice) as AssetLockType,
         LockMemberNumber: Player.MemberNumber,
-        ...lockSettings(choice)
+        ...(divine ? { [DIVINE_MARKER]: true } : lockSettings(choice))
     };
 }
 

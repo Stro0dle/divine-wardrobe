@@ -4,11 +4,11 @@ import { el, Screen, type NavHandle } from "@/sdk/ui/screen";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/sdk/ui/layout";
 import { toasts } from "@/sdk/ui/toasts";
 import { commit, outfitItems, store, storedSize, type Outfit } from "@/storage/store";
-import { createFolder, deleteFolder, findOutfit, folderExists, moveOutfits, moveWithinFolder, outfitsIn, pinnedFolders, renameFolder, setPinned } from "@/outfits/library";
+import { createFolder, deleteFolder, findOutfit, folderExists, moveOutfits, moveWithinFolder, outfitsIn, pinnedFolders, renameFolder, setMainFolderName, setPinned } from "@/outfits/library";
 import { needsSettings, padlockChoices, padlockSession, type PadlockChoice } from "@/outfits/padlocks";
 import { copyChoiceCount, openFolder, session, toggleCount } from "@/outfits/session";
 import { isOwnCharacter } from "@/outfits/apply";
-import { askName, backupToFile, canDress, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importOutfit, outfitMeta, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
+import { askName, backupToFile, canDress, copyText, currentShareCode, deleteAll, drawerNameTaken, folderLabel, guarded, importBcomAgain, importOutfit, outfitMeta, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
 import { armoireIcon, hangerHook, type ArmoireIcon } from "./armoireIcons";
 import { ensureArmoireStyles } from "./armoireStyles";
 import { configurePadlock, padlockName } from "./padlockDialog";
@@ -43,13 +43,13 @@ function button(className: string, text: string, glyph?: ArmoireIcon, onClick?: 
 }
 
 /** Icon only: the label is its name and tooltip. */
-function iconButton(className: string, glyph: ArmoireIcon, label: string, onClick: () => void): HTMLButtonElement {
+function iconButton(className: string, glyph: ArmoireIcon, label: string, onClick: (event: MouseEvent) => void): HTMLButtonElement {
     const element = button(className, "", glyph);
     element.title = label;
     element.setAttribute("aria-label", label);
     element.addEventListener("click", (event) => {
         event.stopPropagation();
-        onClick();
+        onClick(event);
     });
     return element;
 }
@@ -57,6 +57,9 @@ function iconButton(className: string, glyph: ArmoireIcon, label: string, onClic
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const matches = (outfit: Outfit, query: string) => !query || fold(outfit.name).includes(query);
 const countText = (count: number) => (count === 0 ? t("folders.count_empty") : t(count === 1 ? "folders.count_one" : "folders.count", { count }));
+
+/** "Move to" value for a drawer created on the spot. A drawer name cannot hold \0. */
+const NEW_DRAWER = "\u0000new";
 
 /** Scrolling past hangers must not rebuild the preview for each one. */
 const HOVER_DELAY = 120;
@@ -77,6 +80,13 @@ const TAB = { outfits: 0, folders: 1, vault: 2 } as const;
 export class WardrobeScreen extends Screen {
     private query = "";
     private reordering = false;
+    /** Selection mode: every click ticks, and the bar stays open even with nothing ticked. */
+    private selecting = false;
+    private selectButton: HTMLButtonElement | null = null;
+    /** Last outfit ticked or unticked, start of a shift-click range. */
+    private lastTicked: string | null = null;
+    /** Outfits on the rail, in order, after the search. */
+    private shownNames: string[] = [];
     private confirming = false;
     private readonly selected = new Set<string>();
     private hovered: string | null = null;
@@ -292,8 +302,21 @@ export class WardrobeScreen extends Screen {
             this.redraw?.();
         });
         reorder.setAttribute("aria-pressed", String(this.reordering));
+        const select = iconButton("dw-square dw-square--plain", "check", t("outfits.selecting"), () => this.setSelecting(!this.selecting));
+        select.setAttribute("aria-pressed", String(this.selecting));
+        this.selectButton = select;
         const empty = iconButton("dw-square dw-square--plain dw-square--rose", "trash", t("outfits.delete_all"), () => void this.deleteAll());
-        parent.append(save, importButton, exportButton, search, reorder, empty);
+        parent.append(save, importButton, exportButton, search, select, reorder, empty);
+    }
+
+    /** Leaving selection mode unticks everything. */
+    private setSelecting(on: boolean): void {
+        this.selecting = on;
+        if (!on) {
+            this.selected.clear();
+            this.lastTicked = null;
+        }
+        this.redraw?.();
     }
 
     private async deleteAll(): Promise<void> {
@@ -328,6 +351,7 @@ export class WardrobeScreen extends Screen {
         window.clearTimeout(this.metaTimer);
         this.metaQueue = [];
         const shown = outfits.filter((outfit) => matches(outfit, this.query));
+        this.shownNames = shown.map((outfit) => outfit.name);
         grid.replaceChildren(...shown.map((outfit, index) => this.hanger(outfit, index, shown.length)));
         if (shown.length === 0) grid.append(el("p", "dw-rack__empty", t(this.query ? "outfits.no_match" : "outfits.empty")));
         grid.scrollTop = top;
@@ -365,13 +389,13 @@ export class WardrobeScreen extends Screen {
         paper.append(el("span", "dw-hanger__name", outfit.name), meta);
         card.append(hangerHook(), paper);
         this.metaQueue.push([meta, outfit]);
-        // While some are ticked, a click ticks too; otherwise it shows the outfit.
-        card.addEventListener("click", () => (this.selected.size > 0 ? this.toggleSelected(outfit.name) : this.focusOutfit(outfit.name)));
-        card.addEventListener("dblclick", () => this.askWear(outfit.name));
+        // In selection mode, or while some are ticked, a click ticks (shift: the whole range); otherwise it shows the outfit.
+        card.addEventListener("click", (event) => (this.selecting || this.selected.size > 0 ? this.toggleSelected(outfit.name, event.shiftKey) : this.focusOutfit(outfit.name)));
+        card.addEventListener("dblclick", () => !this.selecting && this.askWear(outfit.name));
         card.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && this.setHovered(outfit.name));
         card.addEventListener("pointerleave", (event) => event.pointerType === "mouse" && this.setHovered(null));
 
-        const tick = iconButton("dw-hanger__tick", "check", t("outfits.tick", { name: outfit.name }), () => this.toggleSelected(outfit.name));
+        const tick = iconButton("dw-hanger__tick", "check", t("outfits.tick", { name: outfit.name }), (event) => this.toggleSelected(outfit.name, event.shiftKey));
         tick.title = t("outfits.select");
         tick.setAttribute("aria-pressed", String(ticked));
         wrap.append(card, tick);
@@ -393,8 +417,17 @@ export class WardrobeScreen extends Screen {
         this.redraw?.();
     }
 
-    private toggleSelected(name: string): void {
-        if (!this.selected.delete(name)) this.selected.add(name);
+    /** `range`: everything from the last outfit ticked to this one takes this one's new state. */
+    private toggleSelected(name: string, range = false): void {
+        const on = !this.selected.has(name);
+        const from = range && this.lastTicked ? this.shownNames.indexOf(this.lastTicked) : -1;
+        const to = this.shownNames.indexOf(name);
+        const names = from >= 0 && to >= 0 ? this.shownNames.slice(Math.min(from, to), Math.max(from, to) + 1) : [name];
+        for (const each of names) {
+            if (on) this.selected.add(each);
+            else this.selected.delete(each);
+        }
+        this.lastTicked = name;
         this.redraw?.();
     }
 
@@ -413,48 +446,78 @@ export class WardrobeScreen extends Screen {
 
     private renderBulk(bar: HTMLElement): void {
         for (const name of [...this.selected]) if (!findOutfit(name)) this.selected.delete(name);
-        bar.hidden = this.selected.size === 0;
+        this.selectButton?.setAttribute("aria-pressed", String(this.selecting));
+        bar.hidden = !this.selecting && this.selected.size === 0;
         if (bar.hidden) {
             bar.replaceChildren();
             return;
         }
         const names = [...this.selected];
-        const count = el("span", "dw-rack__bulk-count", names.length === 1 ? t("outfits.ticked_one") : t("outfits.ticked", { count: names.length }));
-        const destinations = store().folders.filter((folder) => folder !== session.folder);
-        const label = el("label", "", t("outfits.store_in"));
-        const move = el("select", "dw-pick");
-        const placeholder = el("option", "", t("outfits.pick_drawer"));
-        placeholder.value = "";
-        move.append(placeholder);
-        for (const folder of destinations) {
-            const option = el("option", "", folderLabel(folder));
-            option.value = folder;
-            move.append(option);
-        }
-        move.disabled = destinations.length === 0;
-        move.addEventListener("change", () => this.moveSelected(names, move.value));
-        label.append(move);
-        const erase = button("dw-btn dw-btn--danger", t("common.delete"), undefined, () => void this.removeSelected(names));
-        const clear = iconButton("dw-round", "close", t("outfits.clear_selection"), () => {
-            this.selected.clear();
+        const none = names.length === 0;
+        const count = el("span", "dw-rack__bulk-count", none ? t("outfits.ticked_none") : names.length === 1 ? t("outfits.ticked_one") : t("outfits.ticked", { count: names.length }));
+
+        // Every outfit on the rail (the search's results only, when searching), or none of them.
+        const allTicked = this.shownNames.length > 0 && this.shownNames.every((name) => this.selected.has(name));
+        const all = button("dw-btn dw-btn--line", allTicked ? t("outfits.untick_shown") : t("outfits.tick_shown", { count: this.shownNames.length }), "check", () => {
+            for (const name of this.shownNames) {
+                if (allTicked) this.selected.delete(name);
+                else this.selected.add(name);
+            }
+            this.lastTicked = null;
             this.redraw?.();
         });
-        bar.replaceChildren(count, label, erase, clear);
+        all.disabled = this.shownNames.length === 0;
+
+        const label = el("label", "", t("outfits.store_in"));
+        const move = el("select", "dw-pick");
+        const option = (text: string, value: string) => {
+            const element = el("option", "", text);
+            element.value = value;
+            return element;
+        };
+        move.append(option(t("outfits.pick_drawer"), ""));
+        for (const folder of store().folders.filter((folder) => folder !== session.folder)) move.append(option(folderLabel(folder), folder));
+        move.append(option(t("outfits.new_drawer"), NEW_DRAWER));
+        move.disabled = none;
+        move.addEventListener("change", () => void this.moveSelected(names, move.value));
+        label.append(move);
+
+        const erase = button("dw-btn dw-btn--danger", t("common.delete"), "trash", () => void this.removeSelected(names));
+        erase.disabled = none;
+        const close = iconButton("dw-round", "close", t("outfits.end_selection"), () => this.setSelecting(false));
+        bar.replaceChildren(count, all, label, erase, close);
     }
 
-    private moveSelected(names: string[], folder: string): void {
-        if (!folder) return;
+    /** `NEW_DRAWER` asks for a name, creates the drawer, then moves into it. */
+    private async moveSelected(names: string[], choice: string): Promise<void> {
+        if (!choice) return;
+        let folder = choice;
+        if (choice === NEW_DRAWER) {
+            const name = await askName(t("dialogs.folder_name"), "folder", { taken: drawerNameTaken });
+            if (!name || guarded(() => createFolder(name)) === null) {
+                this.redraw?.();
+                return;
+            }
+            folder = name;
+        }
         const result = guarded(() => moveOutfits(names, folder));
         if (!result) return;
-        this.selected.clear();
+        this.endSelection();
         if (result.moved) toasts.success({ message: t("toasts.outfits_moved", { count: result.moved, folder: folderLabel(folder) }) });
         if (result.conflicts) toasts.warning({ message: t("toasts.move_conflicts", { count: result.conflicts }) });
         this.refresh();
     }
 
     private async removeSelected(names: string[]): Promise<void> {
-        if (await remove(names)) this.selected.clear();
+        if (await remove(names)) this.endSelection();
         this.refresh();
+    }
+
+    /** After moving or deleting: nothing ticked, out of selection mode. */
+    private endSelection(): void {
+        this.selected.clear();
+        this.selecting = false;
+        this.lastTicked = null;
     }
 
     /** The open folder, then those opened lately, then the others: three at most. */
@@ -483,6 +546,7 @@ export class WardrobeScreen extends Screen {
         if (folder === session.folder) return;
         openFolder(folder);
         this.selected.clear();
+        this.lastTicked = null;
         this.redraw?.();
     }
 
@@ -782,7 +846,8 @@ export class WardrobeScreen extends Screen {
         const open = button("dw-btn dw-btn--gold", t("folders.open_in_rack"), undefined, () => this.openInRack(folder));
         open.append(armoireIcon("arrow"));
         actions.append(open);
-        if (!isMain) {
+        if (isMain) actions.append(iconButton("dw-square dw-square--dark", "pen", t("folders.rename"), () => void this.renameMainDrawer(changed)));
+        else {
             const pinned = pinnedFolders().includes(folder);
             const pin = iconButton(`dw-square ${pinned ? "dw-square--pinned" : "dw-square--dark"}`, "pin", t(pinned ? "folders.unpin" : "folders.pin"), () => {
                 if (guarded(() => setPinned(folder, !pinned)) === null) return;
@@ -832,8 +897,7 @@ export class WardrobeScreen extends Screen {
     }
 
     private async createDrawer(suggested = ""): Promise<void> {
-        const taken = (name: string) => (folderExists(name) ? t("names.folder_exists") : null);
-        const name = await askName(t("dialogs.folder_name"), "folder", { value: suggested, taken });
+        const name = await askName(t("dialogs.folder_name"), "folder", { value: suggested, taken: drawerNameTaken });
         if (!name || guarded(() => createFolder(name)) === null) return;
         toasts.success({ message: t("toasts.folder_created", { folder: name }) });
         this.openDrawer = name;
@@ -842,11 +906,24 @@ export class WardrobeScreen extends Screen {
     }
 
     private async renameDrawer(folder: string, changed: () => void): Promise<void> {
-        const taken = (name: string) => (name === folder ? t("names.unchanged") : folderExists(name) ? t("names.folder_exists") : null);
+        const taken = (name: string) => (name === folder ? t("names.unchanged") : drawerNameTaken(name));
         const name = await askName(t("dialogs.rename_folder", { folder }), "folder", { value: folder, taken });
         if (!name || guarded(() => renameFolder(folder, name)) === null) return;
         toasts.success({ message: t("toasts.folder_renamed", { folder: name }) });
         this.openDrawer = name;
+        changed();
+    }
+
+    /** Only the shown name changes: the default drawer stays first, and its outfits keep their folder. Its usual name brings the default back. */
+    private async renameMainDrawer(changed: () => void): Promise<void> {
+        const current = folderLabel(MAIN_FOLDER);
+        const usual = new Set([MAIN_FOLDER, t("folders.main")].map((name) => name.toLowerCase()));
+        const isUsual = (name: string) => usual.has(name.toLowerCase());
+        const taken = (name: string) => (name === current ? t("names.unchanged") : !isUsual(name) && folderExists(name) ? t("names.folder_exists") : null);
+        const message = t("dialogs.rename_main", { main: t("folders.main"), folder: current });
+        const name = await askName(message, "folder", { value: current, taken, allowReserved: true });
+        if (!name || guarded(() => setMainFolderName(isUsual(name) ? null : name)) === null) return;
+        toasts.success({ message: t("toasts.folder_renamed", { folder: folderLabel(MAIN_FOLDER) }) });
         changed();
     }
 

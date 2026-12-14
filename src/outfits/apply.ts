@@ -1,6 +1,6 @@
 import { logger } from "@/sdk/log";
 import { modSection } from "./modSlots";
-import { LOCK_PROPERTIES, lockWornItem, stripLock, withPadlock, type PadlockChoice } from "./padlocks";
+import { acceptsDivinePadlock, DIVINE_PADLOCK, LOCK_PROPERTIES, lockWornItem, savedLockName, stripLock, withPadlock, type PadlockChoice } from "./padlocks";
 import type { OutfitItem } from "./types";
 
 export type Section = "clothing" | "cosplay" | "hair" | "body" | "restraints" | "collar" | "piercings";
@@ -138,6 +138,11 @@ const RESTORED_LOCK_KEYS = [
 function restoreSavedLock(target: Character, worn: Item, saved: ItemProperties): void {
     const lock = saved.LockedBy;
     if (!lock || worn.Property?.LockedBy) return;
+    if (savedLockName(saved) === DIVINE_PADLOCK && acceptsDivinePadlock(target)) {
+        // Through its own asset, so Divine Padlock sets its lock up; it writes the lock's properties itself.
+        InventoryLock(target, worn, DIVINE_PADLOCK as AssetLockType, Player, false);
+        return;
+    }
     InventoryLock(target, worn, lock, Player, false);
     const property = worn.Property as Record<string, unknown> | undefined;
     if (!property) return;
@@ -149,7 +154,8 @@ function restoreSavedLock(target: Character, worn: Item, saved: ItemProperties):
 
 function setPadlock(target: Character, worn: Item, saved: ItemProperties | undefined, padlock: PadlockChoice, skipLocks?: ReadonlySet<string>): void {
     if (padlock === "keep") {
-        if (saved && !(saved.LockedBy && skipLocks?.has(saved.LockedBy))) restoreSavedLock(target, worn, saved);
+        const lock = savedLockName(saved);
+        if (saved && !(lock && skipLocks?.has(lock))) restoreSavedLock(target, worn, saved);
         return;
     }
     if (worn.Property) ValidationDeleteLock(worn.Property, false);
@@ -285,7 +291,7 @@ export function filteredItems(target: Character, source: OutfitItem[], toggled: 
 }
 
 function withoutLocks(item: OutfitItem | null, skipLocks: ReadonlySet<string> | undefined): OutfitItem | null {
-    const lock = item?.Property?.LockedBy;
+    const lock = savedLockName(item?.Property);
     if (!item?.Property || !lock || !skipLocks?.has(lock)) return item;
     const property = stripLock(item.Property);
     return { ...item, Property: Object.keys(property).length ? property : undefined };
@@ -293,7 +299,7 @@ function withoutLocks(item: OutfitItem | null, skipLocks: ReadonlySet<string> | 
 
 /** The lock types the outfit's items carry, in a stable order. */
 export function lockTypesOf(items: readonly OutfitItem[]): string[] {
-    return [...new Set(items.map((item) => item?.Property?.LockedBy).filter((lock): lock is AssetLockType => typeof lock === "string" && !!lock))].sort();
+    return [...new Set(items.map((item) => savedLockName(item?.Property)).filter((lock): lock is string => typeof lock === "string" && !!lock))].sort();
 }
 
 const canLock = (item: OutfitItem) => !!AssetGet(Player.AssetFamily, item.Group as AssetGroupName, item.Name)?.AllowLock;

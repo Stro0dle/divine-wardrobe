@@ -2,7 +2,7 @@ import { LIMITS } from "@/config";
 import { t } from "@/i18n";
 import { showModal } from "@/sdk/ui/modal";
 import { el } from "@/sdk/ui/screen";
-import { DEFAULT_HINT, isValidPassword, MAX_TIMER, padlockSession, passwordConfig, randomCombination, randomPassword, settingsOf, timerConfig, type TimerConfig } from "@/outfits/padlocks";
+import { DEFAULT_HINT, DIVINE_PADLOCK, isValidPassword, MAX_TIMER, padlockSession, passwordConfig, randomCombination, randomPassword, settingsOf, timerConfig, type TimerConfig } from "@/outfits/padlocks";
 import { field, segmentedControl, selectControl, smallButton, switchControl, textInput } from "./forms";
 
 const HOUR = 3_600_000;
@@ -12,7 +12,8 @@ const MINUTE_STEPS = [0, 5, 15, 30, 45];
 export function padlockName(lock: string): string {
     if (lock === "keep") return t("padlocks.keep");
     if (lock === "none") return t("padlocks.none");
-    return AssetGet(Player.AssetFamily, "ItemMisc", lock as AssetName)?.Description ?? lock;
+    // Divine Padlock names its asset; without that mod, its locks still need a name.
+    return AssetGet(Player.AssetFamily, "ItemMisc", lock as AssetName)?.Description ?? (lock === DIVINE_PADLOCK ? "Divine Padlock" : lock);
 }
 
 interface Part {
