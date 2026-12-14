@@ -187,6 +187,8 @@ export interface NavOptions {
     /** Called after a page loaded. */
     onSelect?: (index: number) => void
     note?: string
+    /** Tabs in the header instead of a sidebar. */
+    tabs?: boolean
 }
 
 export interface NavHandle {
@@ -230,12 +232,18 @@ export abstract class Screen {
     protected get brandImage(): string | null {
         return null;
     }
+    /** Extra classes on the shell, for a screen's own look. */
+    protected get shellClass(): string {
+        return "";
+    }
     public returnTo: Screen | null = null;
 
     protected body!: HTMLElement;
     private shellElement!: HTMLElement;
     /** Moved into the side navigation when there is one. */
     private brandElement!: HTMLElement;
+    private headerElement!: HTMLElement;
+    private closeElement!: HTMLElement;
 
     private root = new Scope();
     /** The page's scope while that page loads. */
@@ -322,7 +330,7 @@ export abstract class Screen {
     }
 
     private buildShell(): void {
-        const shell = this.mount(el("div", "dw-shell"), { x: 0, y: 0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT, fontSize: SHELL_FONT_SIZE });
+        const shell = this.mount(el("div", `dw-shell ${this.shellClass}`.trim()), { x: 0, y: 0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT, fontSize: SHELL_FONT_SIZE });
         const header = el("header", "dw-shell__header");
         const brand = el("div", "dw-brand");
         const texts = el("div", "dw-brand__texts");
@@ -347,6 +355,8 @@ export abstract class Screen {
         Screen.tooltip(close, { text: uiTexts.back(), side: "left" });
         close.addEventListener("click", () => this.exit());
         header.append(brand, close);
+        this.headerElement = header;
+        this.closeElement = close;
 
         this.body = el("div", "dw-shell__body");
         shell.append(header, this.body);
@@ -624,11 +634,19 @@ export abstract class Screen {
 
     /** Each page has its own scope, released when leaving it. */
     protected nav(options: NavOptions): NavHandle {
-        this.shellElement.classList.add("dw-shell--nav");
-        this.body.classList.add("dw-shell__body--nav");
-        const sidebar = this.mount(el("aside", "dw-sidebar"), { parent: this.body });
-        sidebar.append(this.brandElement);
-        const navElement = this.mount(el("nav", "dw-nav"), { parent: sidebar });
+        let navElement: HTMLElement;
+        if (options.tabs) {
+            this.shellElement.classList.add("dw-shell--tabs");
+            navElement = this.mount(el("nav", "dw-nav dw-nav--tabs"), { parent: this.headerElement });
+            this.headerElement.insertBefore(navElement, this.closeElement);
+        } else {
+            this.shellElement.classList.add("dw-shell--nav");
+            this.body.classList.add("dw-shell__body--nav");
+            const sidebar = this.mount(el("aside", "dw-sidebar"), { parent: this.body });
+            sidebar.append(this.brandElement);
+            navElement = this.mount(el("nav", "dw-nav"), { parent: sidebar });
+        }
+        navElement.setAttribute("aria-label", this.title);
         const column = this.mount(el("div", "dw-column"), { parent: this.body });
         const page = this.mount(el("div", "dw-main"), { parent: column });
         const owner = this.scope;
@@ -664,8 +682,10 @@ export abstract class Screen {
             navElement.append(button);
             return button;
         });
-        navElement.append(el("div", "dw-nav__spacer"));
-        if (options.note) navElement.append(el("p", "dw-nav__note", options.note));
+        if (!options.tabs) {
+            navElement.append(el("div", "dw-nav__spacer"));
+            if (options.note) navElement.append(el("p", "dw-nav__note", options.note));
+        }
 
         const select = (index: number) => {
             const item = options.items[index];

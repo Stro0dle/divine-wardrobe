@@ -1,22 +1,21 @@
-import { faArrowDown, faArrowLeft, faArrowUp, faArrowsUpDown, faBoxArchive, faCheck, faCopy, faFileExport, faFileImport, faFloppyDisk, faFolder, faFolderOpen, faFolderPlus, faGear, faLock, faPalette, faPen, faScissors, faShirt, faSliders, faTrashCan, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { LIMITS, MAIN_FOLDER, MOD_NAME, MOD_VERSION } from "@/config";
 import { LANGUAGES, setLanguage, t } from "@/i18n";
-import { icon } from "@/sdk/ui/icons";
-import { el, Screen, TINT } from "@/sdk/ui/screen";
+import { el, Screen, type NavHandle } from "@/sdk/ui/screen";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "@/sdk/ui/layout";
 import { toasts } from "@/sdk/ui/toasts";
 import { commit, outfitItems, store, storedSize, type Outfit } from "@/storage/store";
-import { createFolder, deleteFolder, findOutfit, folderExists, moveOutfits, moveWithinFolder, outfitsIn, renameFolder, subfolders } from "@/outfits/library";
+import { createFolder, deleteFolder, findOutfit, folderExists, moveOutfits, moveWithinFolder, outfitsIn, pinnedFolders, renameFolder, setPinned } from "@/outfits/library";
 import { needsSettings, padlockChoices, padlockSession, type PadlockChoice } from "@/outfits/padlocks";
-import { session, toggleCount } from "@/outfits/session";
-import { askName, backupToFile, canDress, confirmWear, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importOutfit, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
+import { openFolder, session, toggleCount } from "@/outfits/session";
+import { isOwnCharacter } from "@/outfits/apply";
+import { askName, backupToFile, canDress, copyText, currentShareCode, deleteAll, folderLabel, guarded, importBcomAgain, importOutfit, outfitMeta, outfitShareCode, remove, rename, restoreFromFile, saveCurrent, saveFilteredCopy, wear } from "./actions";
+import { armoireIcon, hangerHook, type ArmoireIcon } from "./armoireIcons";
+import { ensureArmoireStyles } from "./armoireStyles";
 import { configurePadlock, padlockName } from "./padlockDialog";
 import { drawPreview, invalidatePreview } from "./preview";
 import { openSlotOptions } from "./slotOptions";
 
 interface CanvasRect { x: number; y: number; width: number; height: number }
-
-const DEFAULT_STAGE: CanvasRect = { x: 1420, y: 110, width: 540, height: 860 };
 
 function canvasRectOf(element: HTMLElement): CanvasRect | null {
     const canvas = typeof MainCanvas !== "undefined" ? MainCanvas?.canvas?.getBoundingClientRect() : undefined;
@@ -28,42 +27,66 @@ function canvasRectOf(element: HTMLElement): CanvasRect | null {
     return { x: (box.left - canvas.left) * sx, y: (box.top - canvas.top) * sy, width: box.width * sx, height: box.height * sy };
 }
 
-/** Fits a character (500 x 1000 units at zoom 1) inside `stage`. */
-function previewIn(stage: CanvasRect): { x: number; y: number; zoom: number } {
-    const zoom = Math.min(1, (stage.height - 20) / 1000, (stage.width - 10) / 500);
-    return { x: stage.x + (stage.width - 500 * zoom) / 2, y: stage.y + 10, zoom };
+/** Fits a character (500 × 1000 units at zoom 1) in `glass`, standing on its bottom edge. */
+function fitIn(glass: CanvasRect): { x: number; y: number; zoom: number } {
+    const zoom = Math.min(1, (glass.height - 24) / 1000, (glass.width - 10) / 500);
+    return { x: glass.x + (glass.width - 500 * zoom) / 2, y: glass.y + glass.height - 1000 * zoom - 8, zoom };
 }
 
-function iconButton(glyph: Parameters<typeof icon>[0], label: string, onClick: () => void, className = ""): HTMLButtonElement {
-    const button = el("button", `dw-iconbtn dw-iconbtn--small ${className}`.trim());
-    button.type = "button";
-    button.title = label;
-    button.setAttribute("aria-label", label);
-    button.append(icon(glyph));
-    button.addEventListener("click", (event) => {
+function button(className: string, text: string, glyph?: ArmoireIcon, onClick?: () => void): HTMLButtonElement {
+    const element = el("button", className);
+    element.type = "button";
+    if (glyph) element.append(armoireIcon(glyph));
+    if (text) element.append(el("span", "", text));
+    if (onClick) element.addEventListener("click", onClick);
+    return element;
+}
+
+/** Icon only: the label is its name and tooltip. */
+function iconButton(className: string, glyph: ArmoireIcon, label: string, onClick: () => void): HTMLButtonElement {
+    const element = button(className, "", glyph);
+    element.title = label;
+    element.setAttribute("aria-label", label);
+    element.addEventListener("click", (event) => {
         event.stopPropagation();
         onClick();
     });
-    return button;
+    return element;
 }
 
-const matches = (outfit: Outfit, query: string) => !query || outfit.name.toLowerCase().includes(query);
+const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const matches = (outfit: Outfit, query: string) => !query || fold(outfit.name).includes(query);
+const countText = (count: number) => (count === 0 ? t("folders.count_empty") : t(count === 1 ? "folders.count_one" : "folders.count", { count }));
 
-/** Scrolling past rows must not rebuild the preview for each one. */
+/** Scrolling past hangers must not rebuild the preview for each one. */
 const HOVER_DELAY = 120;
+/** Hangers whose piece count is worked out per tick: a large folder must not freeze the opening. */
+const META_BATCH = 40;
+
+type DrawerSort = "az" | "recent" | "size";
+const SORTS: readonly DrawerSort[] = ["az", "recent", "size"];
+const TAB = { outfits: 0, folders: 1, backup: 2, settings: 3 } as const;
 
 export class WardrobeScreen extends Screen {
     private query = "";
     private reordering = false;
+    private confirming = false;
     private readonly selected = new Set<string>();
     private hovered: string | null = null;
     private hoverTimer: number | undefined;
-    /** Folder and search the list shows: its scroll is kept while they stay the same. */
-    private listView = "";
+    /** Folder and search the rack shows: its scroll is kept while they stay the same. */
+    private rackView = "";
     /** Resolved on hover and focus changes, not every frame (reading the store checks localStorage). */
     private shown: Outfit | null = null;
     private redraw: (() => void) | null = null;
-    private page = 0;
+    private page: number = TAB.outfits;
+    private tabs: NavHandle | null = null;
+    private metaQueue: [HTMLElement, Outfit][] = [];
+    private metaTimer: number | undefined;
+    private drawerQuery = "";
+    private drawerSort: DrawerSort = "az";
+    /** Drawer shown open in the chest; the rail's folder until another is picked. */
+    private openDrawer: string | null = null;
 
     public constructor(private readonly target: Character, private readonly leave: () => void, private readonly studio: (outfit: string | null) => void) {
         super();
@@ -74,22 +97,28 @@ export class WardrobeScreen extends Screen {
     }
 
     protected override get subtitle(): string {
-        return this.target.IsPlayer() ? "" : t("wardrobe.dressing", { name: CharacterNickname(this.target) });
+        const name = CharacterNickname(this.target);
+        return isOwnCharacter(this.target) ? t("wardrobe.own", { name }) : t("wardrobe.dressing", { name });
+    }
+
+    protected override get shellClass(): string {
+        return "dw-armoire";
     }
 
     protected override onLoad(): void {
-        this.nav({
+        ensureArmoireStyles();
+        this.tabs = this.nav({
+            tabs: true,
             items: [
-                { label: t("nav.outfits"), icon: icon(faShirt), tint: TINT.bronze, load: (page) => this.outfitsPage(page) },
-                { label: t("nav.folders"), icon: icon(faFolder), tint: TINT.orange, load: (page) => this.foldersPage(page) },
-                { label: t("nav.backup"), icon: icon(faBoxArchive), tint: TINT.blue, load: (page) => this.backupPage(page) },
-                { label: t("nav.settings"), icon: icon(faGear), tint: TINT.gray, load: (page) => this.settingsPage(page) }
+                { label: t("nav.outfits"), icon: armoireIcon("hanger"), load: (page) => this.outfitsPage(page) },
+                { label: t("nav.folders"), icon: armoireIcon("drawers"), load: (page) => this.foldersPage(page) },
+                { label: t("nav.backup"), icon: armoireIcon("chest"), load: (page) => this.vaultPage(page, "backup") },
+                { label: t("nav.settings"), icon: armoireIcon("gear"), load: (page) => this.vaultPage(page, "settings") }
             ],
             initial: this.page,
             onSelect: (index) => {
                 this.page = index;
-            },
-            note: `v${MOD_VERSION}`
+            }
         });
     }
 
@@ -110,74 +139,137 @@ export class WardrobeScreen extends Screen {
         this.shown = (this.hovered ? findOutfit(this.hovered) : null) ?? this.focusedOutfit();
     }
 
-    private outfitsPage(page: HTMLElement): void {
+    /** The page's root: fills the space under the header. */
+    private pageRoot(page: HTMLElement, className: string): HTMLDivElement {
         page.classList.add("dw-main--fill");
         this.onDispose(() => page.classList.remove("dw-main--fill"));
+        return this.container({ parent: page, className });
+    }
+
+    // ---- The mirror -------------------------------------------------------------------------------
+
+    /**
+     * BC draws characters on its canvas, which the armoire covers. The character is drawn there each frame,
+     * at the glass's place, then copied into the glass's own canvas.
+     */
+    private mirror(parent: HTMLElement, look: () => Outfit | null): void {
+        const section = this.container({ parent, className: "dw-mirror" });
+        const frame = el("div", "dw-mirror__frame");
+        const glass = el("div", "dw-mirror__glass");
+        const canvas = el("canvas", "dw-mirror__canvas");
+        canvas.setAttribute("role", "img");
+        glass.append(canvas);
+        frame.append(glass);
+        const plate = el("div", "dw-mirror__plate");
+        const title = el("p", "dw-mirror__title");
+        const hint = el("p", "dw-mirror__hint");
+        plate.append(title, hint);
+        section.append(frame, plate);
+
+        let texts = "";
+        this.onRefresh(() => {
+            const outfit = look();
+            const [label, note] = outfit
+                ? [t("mirror.trying", { name: outfit.name }), t("mirror.trying_hint")]
+                : [t("mirror.as_is", { name: CharacterNickname(this.target) }), t("mirror.as_is_hint")];
+            if (`${label}\u0000${note}` !== texts) {
+                texts = `${label}\u0000${note}`;
+                title.textContent = label;
+                title.title = label;
+                hint.textContent = note;
+                canvas.setAttribute("aria-label", label);
+            }
+            this.paintMirror(glass, canvas, outfit);
+        });
+    }
+
+    private paintMirror(glass: HTMLElement, canvas: HTMLCanvasElement, outfit: Outfit | null): void {
+        if (typeof MainCanvas === "undefined" || !MainCanvas?.canvas) return;
+        const rect = canvasRectOf(glass);
+        const out = canvas.getContext("2d");
+        if (!rect || !out) return;
+        const ratio = window.devicePixelRatio || 1;
+        const width = Math.max(1, Math.round(glass.clientWidth * ratio));
+        const height = Math.max(1, Math.round(glass.clientHeight * ratio));
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+
+        const source = MainCanvas.canvas;
+        const sx = source.width / CANVAS_WIDTH;
+        const sy = source.height / CANVAS_HEIGHT;
+        MainCanvas.clearRect(rect.x, rect.y, rect.width, rect.height);
+        const { x, y, zoom } = fitIn(rect);
+        drawPreview(this.target, outfit, x, y, zoom);
+        out.clearRect(0, 0, width, height);
+        out.drawImage(source, rect.x * sx, rect.y * sy, rect.width * sx, rect.height * sy, 0, 0, width, height);
+    }
+
+    // ---- Tenues: the rack ---------------------------------------------------------------------------
+
+    private outfitsPage(page: HTMLElement): void {
         if (!folderExists(session.folder)) session.folder = MAIN_FOLDER;
+        const layout = this.pageRoot(page, "dw-wardrobe");
+        const rack = this.container({ parent: layout, className: "dw-rack" });
+        rack.setAttribute("role", "region");
+        rack.setAttribute("aria-label", t("outfits.rack"));
+        const tools = el("div", "dw-rack__tools");
+        const head = el("div", "dw-rack__head");
+        const rod = el("div", "dw-rack__rod");
+        rod.setAttribute("aria-hidden", "true");
+        const grid = el("div", "dw-rack__grid");
+        const bulk = el("div", "dw-rack__bulk");
+        const recents = el("div", "dw-recents");
+        rack.append(tools, head, rod, grid, bulk, recents);
 
-        const layout = this.container({ parent: page, className: "dw-wardrobe" });
-        const left = this.container({ parent: layout, className: "dw-wardrobe__side" });
-        const toolbar = this.container({ parent: left, className: "dw-toolbar" });
-        const list = this.section({ parent: left, className: "dw-wardrobe__list" });
-        const bulk = this.container({ parent: left, className: "dw-bulk" });
-        const focus = this.section({ parent: left, className: "dw-focus" });
-        const stage = this.container({ parent: layout, className: "dw-stage" });
+        const chosen = this.container({ parent: layout, className: "dw-chosen" });
+        chosen.setAttribute("role", "region");
+        chosen.setAttribute("aria-label", t("outfits.chosen"));
+        this.mirror(layout, () => this.shown);
 
-        this.toolbar(toolbar);
+        this.toolbar(tools);
         this.redraw = () => {
-            this.renderList(list);
+            this.renderRack(head, grid);
             this.renderBulk(bulk);
-            this.renderFocus(focus);
+            this.renderRecents(recents);
+            this.renderChosen(chosen);
             this.updateShown();
         };
         this.onDispose(() => {
             window.clearTimeout(this.hoverTimer);
+            window.clearTimeout(this.metaTimer);
+            this.metaQueue = [];
             this.redraw = null;
             this.hovered = null;
             this.shown = null;
+            this.confirming = false;
         });
         this.redraw();
-
-        this.onRefresh(() => {
-            const rect = canvasRectOf(stage) ?? DEFAULT_STAGE;
-            const { x, y, zoom } = previewIn(rect);
-            drawPreview(this.target, this.shown, x, y, zoom);
-        });
     }
 
     private toolbar(parent: HTMLElement): void {
-        this.button({ parent, text: t("outfits.save_current"), icon: icon(faFloppyDisk), variant: "primary", onClick: () => void this.saveCurrent() });
-        this.button({ parent, icon: icon(faFileImport), tooltip: { text: t("outfits.import_code"), side: "bottom" }, onClick: () => void this.afterAsync(importOutfit()) });
-        this.button({ parent, icon: icon(faFileExport), tooltip: { text: t("outfits.copy_current"), side: "bottom" }, onClick: () => copyText(currentShareCode(this.target), t("toasts.code_copied")) });
-        this.input({
-            parent,
-            className: "dw-toolbar__search",
-            placeholder: t("outfits.search"),
-            value: this.query,
-            onInput: (value) => {
-                this.query = value.trim().toLowerCase();
-                this.redraw?.();
-            }
+        const save = button("dw-btn dw-btn--gold", t("outfits.save_current"), "save", () => void this.saveCurrent());
+        const importButton = iconButton("dw-square", "importCode", t("outfits.import_code"), () => void this.afterAsync(importOutfit()));
+        const exportButton = iconButton("dw-square", "exportCode", t("outfits.copy_current"), () => copyText(currentShareCode(this.target), t("toasts.code_copied")));
+        const search = el("label", "dw-search");
+        const input = el("input");
+        input.type = "search";
+        input.placeholder = t("outfits.search");
+        input.setAttribute("aria-label", t("outfits.search"));
+        input.spellcheck = false;
+        input.value = this.query;
+        input.addEventListener("input", () => {
+            this.query = fold(input.value.trim());
+            this.redraw?.();
         });
-        this.button({
-            parent,
-            icon: icon(faArrowsUpDown),
-            tooltip: { text: t("outfits.reorder"), side: "bottom" },
-            variant: "ghost",
-            className: "dw-toolbar__reorder",
-            onClick: () => {
-                this.reordering = !this.reordering;
-                this.redraw?.();
-            }
+        search.append(armoireIcon("search"), input);
+        const reorder = iconButton("dw-square dw-square--plain", "reorder", t("outfits.reorder"), () => {
+            this.reordering = !this.reordering;
+            reorder.setAttribute("aria-pressed", String(this.reordering));
+            this.redraw?.();
         });
-        this.button({
-            parent,
-            icon: icon(faTrashCan),
-            tooltip: { text: t("outfits.delete_all"), side: "bottom" },
-            variant: "ghost",
-            className: "dw-toolbar__danger",
-            onClick: () => void this.deleteAll()
-        });
+        reorder.setAttribute("aria-pressed", String(this.reordering));
+        const empty = iconButton("dw-square dw-square--plain dw-square--rose", "trash", t("outfits.delete_all"), () => void this.deleteAll());
+        parent.append(save, importButton, exportButton, search, reorder, empty);
     }
 
     private async deleteAll(): Promise<void> {
@@ -193,31 +285,36 @@ export class WardrobeScreen extends Screen {
     private async saveCurrent(): Promise<void> {
         const name = await saveCurrent(this.target);
         if (name) session.focused = name;
+        this.confirming = false;
         this.refresh();
     }
 
-    private renderList(body: HTMLElement): void {
+    private renderRack(head: HTMLElement, grid: HTMLElement): void {
         const view = `${session.folder}\u0000${this.query}`;
-        const top = view === this.listView ? body.querySelector(".dw-list")?.scrollTop ?? 0 : 0;
-        this.listView = view;
-        body.replaceChildren();
-        const head = el("div", "dw-list-head");
-        head.append(el("span", "dw-list-head__title", folderLabel(session.folder)));
-        const outfits = outfitsIn(session.folder);
-        // The limit is for the whole wardrobe, so the count is too.
-        const count = el("span", "dw-list-head__count", t("outfits.count", { count: store().outfits.length, max: LIMITS.outfits }));
-        count.title = t("outfits.count_hint");
-        head.append(count);
-        const scroller = el("div", "dw-list");
-        body.append(head, scroller);
+        const top = view === this.rackView ? grid.scrollTop : 0;
+        this.rackView = view;
 
-        const folders = this.folderRows();
-        scroller.append(...folders);
+        const outfits = outfitsIn(session.folder);
+        const title = el("h2", "dw-rack__title", t("outfits.rack_title", { folder: folderLabel(session.folder) }));
+        title.title = title.textContent ?? "";
+        // The limit is for the whole wardrobe, so that count is too.
+        const count = el("span", "dw-rack__count", t("outfits.rack_count", { here: outfits.length, total: store().outfits.length, max: LIMITS.outfits }));
+        head.replaceChildren(title, count);
+
+        window.clearTimeout(this.metaTimer);
+        this.metaQueue = [];
         const shown = outfits.filter((outfit) => matches(outfit, this.query));
-        shown.forEach((outfit, index) => scroller.append(this.outfitRow(outfit, index, shown.length)));
-        // Subfolders alone are not an empty list.
-        if (shown.length === 0 && !(session.folder === MAIN_FOLDER && folders.length > 0)) scroller.append(el("p", "dw-empty", t(this.query ? "outfits.no_match" : "outfits.empty")));
-        scroller.scrollTop = top;
+        grid.replaceChildren(...shown.map((outfit, index) => this.hanger(outfit, index, shown.length)));
+        if (shown.length === 0) grid.append(el("p", "dw-rack__empty", t(this.query ? "outfits.no_match" : "outfits.empty")));
+        grid.scrollTop = top;
+        this.fillMeta();
+    }
+
+    /** Piece counts need each outfit decoded: done a batch per tick, after the hangers show. */
+    private fillMeta(): void {
+        const batch = this.metaQueue.splice(0, META_BATCH);
+        for (const [element, outfit] of batch) element.textContent = outfitMeta(outfit);
+        if (this.metaQueue.length) this.metaTimer = window.setTimeout(() => this.fillMeta(), 0);
     }
 
     private setHovered(name: string | null): void {
@@ -228,75 +325,43 @@ export class WardrobeScreen extends Screen {
         }, name ? HOVER_DELAY : 0);
     }
 
-    private folderRows(): HTMLElement[] {
-        if (this.query) return [];
-        if (session.folder !== MAIN_FOLDER) return [this.folderRow(t("folders.back"), faArrowLeft, MAIN_FOLDER)];
-        return subfolders().map((folder) => this.folderRow(folder, faFolder, folder, outfitsIn(folder).length));
-    }
+    private hanger(outfit: Outfit, index: number, total: number): HTMLElement {
+        const focused = session.focused === outfit.name;
+        const ticked = this.selected.has(outfit.name);
+        const wrap = el("div", "dw-hanger");
+        if (focused) wrap.classList.add("dw-hanger--on");
+        if (ticked) wrap.classList.add("dw-hanger--ticked");
 
-    private folderRow(label: string, glyph: Parameters<typeof icon>[0], folder: string, count?: number): HTMLElement {
-        const row = el("button", "dw-list-row dw-list-row--folder");
-        row.type = "button";
-        row.append(icon(glyph), el("span", "dw-list-row__name", label));
-        if (count !== undefined) row.append(el("span", "dw-list-row__meta", String(count)));
-        row.addEventListener("click", () => {
-            session.folder = folder;
-            this.selected.clear();
-            this.redraw?.();
-        });
-        return row;
-    }
-
-    private outfitRow(outfit: Outfit, index: number, total: number): HTMLElement {
-        const row = el("div", "dw-list-row");
-        row.tabIndex = 0;
-        if (session.focused === outfit.name) row.classList.add("dw-list-row--focused");
-        if (this.selected.has(outfit.name)) row.classList.add("dw-list-row--selected");
-
-        const tick = el("button", "dw-tick");
-        tick.type = "button";
-        tick.setAttribute("aria-label", t("outfits.select"));
-        tick.title = t("outfits.select");
-        tick.append(icon(faCheck));
-        tick.addEventListener("click", (event) => {
-            event.stopPropagation();
-            this.toggleSelected(outfit.name);
-        });
-
-        const name = el("span", "dw-list-row__name", outfit.name);
-        name.title = outfit.name;
-        row.append(tick);
-        if (outfit.isHairOnly) row.append(icon(faScissors));
-        row.append(name, this.rowActions(outfit, index, total));
-
+        const card = el("button", "dw-hanger__card");
+        card.type = "button";
+        card.setAttribute("aria-pressed", String(focused));
+        card.title = outfit.name;
+        const paper = el("span", "dw-hanger__paper");
+        const meta = el("span", "dw-hanger__meta");
+        paper.append(el("span", "dw-hanger__name", outfit.name), meta);
+        card.append(hangerHook(), paper);
+        this.metaQueue.push([meta, outfit]);
         // While some are ticked, a click ticks too; otherwise it shows the outfit.
-        row.addEventListener("click", () => (this.selected.size > 0 ? this.toggleSelected(outfit.name) : this.focusOutfit(outfit.name)));
-        row.addEventListener("dblclick", () => void this.wear(outfit));
-        row.addEventListener("keydown", (event) => {
-            if (event.key === "Enter") this.focusOutfit(outfit.name);
-        });
-        row.addEventListener("mouseenter", () => this.setHovered(outfit.name));
-        row.addEventListener("mouseleave", () => this.setHovered(null));
-        return row;
-    }
+        card.addEventListener("click", () => (this.selected.size > 0 ? this.toggleSelected(outfit.name) : this.focusOutfit(outfit.name)));
+        card.addEventListener("dblclick", () => this.askWear(outfit.name));
+        card.addEventListener("mouseenter", () => this.setHovered(outfit.name));
+        card.addEventListener("mouseleave", () => this.setHovered(null));
 
-    private rowActions(outfit: Outfit, index: number, total: number): HTMLElement {
-        const actions = el("span", "dw-list-row__actions");
+        const tick = iconButton("dw-hanger__tick", "check", t("outfits.tick", { name: outfit.name }), () => this.toggleSelected(outfit.name));
+        tick.title = t("outfits.select");
+        tick.setAttribute("aria-pressed", String(ticked));
+        wrap.append(card, tick);
+
         if (this.reordering && !this.query) {
-            const up = iconButton(faArrowUp, t("outfits.move_up"), () => this.move(outfit.name, -1));
-            const down = iconButton(faArrowDown, t("outfits.move_down"), () => this.move(outfit.name, 1));
+            const moves = el("span", "dw-hanger__moves");
+            const up = iconButton("", "up", t("outfits.move_up"), () => this.move(outfit.name, -1));
+            const down = iconButton("", "down", t("outfits.move_down"), () => this.move(outfit.name, 1));
             up.disabled = index === 0;
             down.disabled = index === total - 1;
-            actions.classList.add("dw-list-row__actions--shown");
-            actions.append(up, down);
-            return actions;
+            moves.append(up, down);
+            wrap.append(moves);
         }
-        actions.append(
-            iconButton(faPen, t("outfits.rename"), () => void this.afterAsync(rename(outfit))),
-            iconButton(faCopy, t("outfits.copy_code"), () => copyText(outfitShareCode(outfit), t("toasts.code_copied"))),
-            iconButton(faTrashCan, t("common.delete"), () => void this.afterAsync(remove([outfit.name])), "dw-iconbtn--danger")
-        );
-        return actions;
+        return wrap;
     }
 
     private move(name: string, direction: -1 | 1): void {
@@ -311,19 +376,32 @@ export class WardrobeScreen extends Screen {
 
     private focusOutfit(name: string): void {
         session.focused = session.focused === name ? null : name;
+        this.confirming = false;
+        this.refresh();
+    }
+
+    /** Wearing always asks first: the chosen outfit's card turns into the question. */
+    private askWear(name: string): void {
+        session.focused = name;
+        this.confirming = true;
         this.refresh();
     }
 
     private renderBulk(bar: HTMLElement): void {
-        bar.replaceChildren();
         for (const name of [...this.selected]) if (!findOutfit(name)) this.selected.delete(name);
         bar.hidden = this.selected.size === 0;
-        if (bar.hidden) return;
-
+        if (bar.hidden) {
+            bar.replaceChildren();
+            return;
+        }
         const names = [...this.selected];
+        const count = el("span", "dw-rack__bulk-count", names.length === 1 ? t("outfits.ticked_one") : t("outfits.ticked", { count: names.length }));
         const destinations = store().folders.filter((folder) => folder !== session.folder);
-        const move = el("select", "dw-input dw-popup");
-        move.append(el("option", "", t("outfits.move_to")));
+        const label = el("label", "", t("outfits.store_in"));
+        const move = el("select", "dw-pick");
+        const placeholder = el("option", "", t("outfits.pick_drawer"));
+        placeholder.value = "";
+        move.append(placeholder);
         for (const folder of destinations) {
             const option = el("option", "", folderLabel(folder));
             option.value = folder;
@@ -331,13 +409,13 @@ export class WardrobeScreen extends Screen {
         }
         move.disabled = destinations.length === 0;
         move.addEventListener("change", () => this.moveSelected(names, move.value));
-
-        const clear = iconButton(faXmark, t("outfits.clear_selection"), () => {
+        label.append(move);
+        const erase = button("dw-btn dw-btn--danger", t("common.delete"), undefined, () => void this.removeSelected(names));
+        const clear = iconButton("dw-round", "close", t("outfits.clear_selection"), () => {
             this.selected.clear();
             this.redraw?.();
         });
-        const erase = iconButton(faTrashCan, t("common.delete"), () => void this.removeSelected(names), "dw-iconbtn--danger");
-        bar.append(el("span", "dw-bulk__count", t("outfits.selected", { count: names.length })), move, erase, clear);
+        bar.replaceChildren(count, label, erase, clear);
     }
 
     private moveSelected(names: string[], folder: string): void {
@@ -355,46 +433,105 @@ export class WardrobeScreen extends Screen {
         this.refresh();
     }
 
-    private renderFocus(body: HTMLElement): void {
-        body.replaceChildren();
-        const outfit = this.focusedOutfit();
-        if (!outfit) {
-            body.append(el("p", "dw-focus__hint", t("outfits.pick_one")));
-            body.append(this.padlockRow(), this.studioButton(null));
-            return;
+    /** The open folder, then those opened lately, then the others: three at most. */
+    private recentFolders(): string[] {
+        const all = store().folders;
+        const others = all.filter((folder) => folder !== MAIN_FOLDER).sort((a, b) => a.localeCompare(b));
+        const order = [session.folder, ...session.recentFolders, MAIN_FOLDER, ...others];
+        return [...new Set(order)].filter((folder) => all.includes(folder)).slice(0, 3);
+    }
+
+    private renderRecents(row: HTMLElement): void {
+        const chips = el("div", "dw-recents__chips");
+        for (const folder of this.recentFolders()) {
+            const chip = button("dw-chip-drawer", "", "drawers", () => this.showFolder(folder));
+            if (folder === session.folder) chip.setAttribute("aria-current", "true");
+            chip.title = folderLabel(folder);
+            chip.append(el("span", "dw-chip-drawer__name", folderLabel(folder)), el("span", "dw-chip-drawer__badge", String(outfitsIn(folder).length)));
+            chips.append(chip);
         }
-        const head = el("div", "dw-focus__head");
-        head.append(el("p", "dw-focus__name", outfit.name), el("p", "dw-focus__folder", folderLabel(outfit.folder ?? MAIN_FOLDER)));
-        const actions = el("div", "dw-focus__actions");
-        const wearButton = this.focusButton(t("outfits.wear"), faShirt, () => void this.wear(outfit), "primary");
-        wearButton.disabled = !canDress(this.target);
-        const count = toggleCount(outfit.name);
-        actions.append(
-            wearButton,
-            this.focusButton(count ? t("outfits.options_count", { count }) : t("outfits.options"), faSliders, () => void this.slotOptions(outfit)),
-            this.studioButton(outfit.name)
+        const all = button("dw-recents__all", t("outfits.all_drawers", { count: store().folders.length }), undefined, () => this.tabs?.select(TAB.folders));
+        all.append(armoireIcon("arrow"));
+        row.replaceChildren(el("p", "dw-kicker", t("outfits.recent")), chips, all);
+    }
+
+    private showFolder(folder: string): void {
+        if (folder === session.folder) return;
+        openFolder(folder);
+        this.selected.clear();
+        this.redraw?.();
+    }
+
+    // ---- Tenues: the chosen outfit ----------------------------------------------------------------
+
+    private renderChosen(column: HTMLElement): void {
+        const card = el("div", "dw-chosen__card dw-paper");
+        const outfit = this.focusedOutfit();
+        if (!outfit) this.confirming = false;
+        if (outfit) this.chosenOutfit(card, outfit);
+        else {
+            card.append(
+                el("p", "dw-chosen__none", t("outfits.none_title")),
+                el("p", "dw-chosen__text", t("outfits.pick_one")),
+                button("dw-btn dw-btn--line", t("outfits.open_studio"), "palette", () => this.studio(null)),
+                this.padlockRow()
+            );
+        }
+        column.replaceChildren(card, el("p", "dw-chosen__hint", t("outfits.hover_hint")));
+    }
+
+    private chosenOutfit(card: HTMLElement, outfit: Outfit): void {
+        const row = el("div", "dw-chosen__row");
+        row.append(
+            el("p", "dw-kicker", t("outfits.chosen")),
+            iconButton("dw-round", "pen", t("outfits.rename"), () => void this.afterAsync(rename(outfit))),
+            iconButton("dw-round", "copy", t("outfits.copy_code"), () => copyText(outfitShareCode(outfit), t("toasts.code_copied"))),
+            iconButton("dw-round dw-round--danger", "trash", t("common.delete"), () => void this.afterAsync(remove([outfit.name])))
         );
-        if (count) actions.append(this.focusButton(t("outfits.filtered_copy"), faFloppyDisk, () => void this.afterAsync(saveFilteredCopy(this.target, outfit))));
-        body.append(head, actions, this.padlockRow());
-        if (!canDress(this.target)) body.append(el("p", "dw-focus__note", t("outfits.no_permission")));
-        else body.append(el("p", "dw-focus__note", t("outfits.locked_note")));
+        const name = el("h2", "dw-chosen__name", outfit.name);
+        const where = el("p", "dw-chosen__where", t("outfits.in_drawer", { folder: folderLabel(outfit.folder ?? MAIN_FOLDER), meta: outfitMeta(outfit) }));
+        card.append(row, name, where, el("div", "dw-chosen__rule"));
+
+        const allowed = canDress(this.target);
+        if (this.confirming && allowed) card.append(this.confirmBox(outfit));
+        else {
+            const wearButton = button("dw-btn dw-btn--gold dw-chosen__wear", t("outfits.wear"), "dress", () => this.askWear(outfit.name));
+            wearButton.disabled = !allowed;
+            card.append(wearButton);
+        }
+
+        const count = toggleCount(outfit.name);
+        const pair = el("div", "dw-chosen__pair");
+        const pieces = button("dw-btn dw-btn--line", count ? t("outfits.options_count", { count }) : t("outfits.options"), "sliders", () => void this.slotOptions(outfit));
+        pieces.title = t("outfits.options_hint");
+        pair.append(pieces, button("dw-btn dw-btn--line", t("outfits.studio"), "palette", () => this.studio(outfit.name)));
+        card.append(pair);
+        if (count) card.append(button("dw-btn dw-btn--line", t("outfits.filtered_copy"), "save", () => void this.afterAsync(saveFilteredCopy(this.target, outfit))));
+        card.append(this.padlockRow(), el("p", "dw-chosen__note", t(allowed ? "outfits.locked_note" : "outfits.no_permission")));
     }
 
-    private focusButton(text: string, glyph: Parameters<typeof icon>[0], onClick: () => void, variant: "primary" | "secondary" = "secondary"): HTMLButtonElement {
-        const button = el("button", `dw-button dw-button--${variant}`);
-        button.type = "button";
-        button.append(icon(glyph), el("span", "dw-button__label", text));
-        button.addEventListener("click", onClick);
-        return button;
-    }
-
-    private studioButton(outfit: string | null): HTMLButtonElement {
-        return this.focusButton(t("outfits.studio"), faPalette, () => this.studio(outfit));
+    private confirmBox(outfit: Outfit): HTMLElement {
+        const box = el("div", "dw-confirm");
+        box.setAttribute("role", "group");
+        const question = isOwnCharacter(this.target) ? t("outfits.confirm_own") : t("outfits.confirm_other", { target: CharacterNickname(this.target) });
+        box.setAttribute("aria-label", question);
+        const count = toggleCount(outfit.name);
+        const note = count ? `${t("outfits.confirm_note")} ${t("outfits.confirm_choices", { count })}` : t("outfits.confirm_note");
+        const buttons = el("div", "dw-confirm__buttons");
+        const cancel = button("dw-btn dw-btn--ghost", t("common.cancel"), undefined, () => {
+            this.confirming = false;
+            this.redraw?.();
+        });
+        const ok = button("dw-btn dw-btn--gold", t("outfits.confirm_ok"), undefined, () => this.wear(outfit));
+        buttons.append(cancel, ok);
+        box.append(el("p", "dw-confirm__ask", question), el("p", "dw-confirm__note", note), buttons);
+        queueMicrotask(() => ok.focus({ preventScroll: true }));
+        return box;
     }
 
     private padlockRow(): HTMLElement {
-        const row = el("div", "dw-focus__padlock");
-        const select = el("select", "dw-input dw-popup");
+        const row = el("label", "dw-lockrow");
+        const select = el("select", "dw-pick");
         const choices = padlockChoices(this.target);
         if (!choices.includes(padlockSession.choice)) padlockSession.choice = "keep";
         for (const choice of choices) {
@@ -404,9 +541,9 @@ export class WardrobeScreen extends Screen {
             select.append(option);
         }
         select.addEventListener("change", () => void this.choosePadlock(select.value));
-        row.append(icon(faLock), select);
+        row.append(armoireIcon("lock"), el("span", "dw-lockrow__label", t("outfits.padlock")), select);
         if (needsSettings(padlockSession.choice)) {
-            row.append(iconButton(faGear, t("padlocks.settings"), () => void configurePadlock(padlockSession.choice)));
+            row.append(iconButton("dw-round", "gear", t("padlocks.settings"), () => void configurePadlock(padlockSession.choice)));
         }
         return row;
     }
@@ -424,108 +561,356 @@ export class WardrobeScreen extends Screen {
             toasts.error({ message: t("toasts.outfit_unreadable") });
             return;
         }
+        this.confirming = false;
         await openSlotOptions(this.target, outfit.name, items as unknown as Record<string, unknown>[]);
         this.refresh();
     }
 
-    private async wear(outfit: Outfit): Promise<void> {
-        session.focused = outfit.name;
-        this.refresh();
-        if (!(await confirmWear(this.target, outfit))) return;
+    private wear(outfit: Outfit): void {
+        this.confirming = false;
         if (wear(this.target, outfit)) this.exit();
         else this.refresh();
     }
 
+    // ---- Dossiers: the chest of drawers -----------------------------------------------------------
+
     private foldersPage(page: HTMLElement): void {
-        this.pageHead(page, t("nav.folders"), t("folders.intro"));
-        const create = el("button", "dw-button dw-button--secondary");
-        create.type = "button";
-        create.append(icon(faFolderPlus), el("span", "dw-button__label", t("folders.create")));
-        create.addEventListener("click", () => void this.createFolder(body));
-        const body = this.section({ parent: page, title: t("folders.title"), aside: [create] });
-        this.renderFolders(body);
+        if (!this.openDrawer || !folderExists(this.openDrawer)) this.openDrawer = folderExists(session.folder) ? session.folder : MAIN_FOLDER;
+        const layout = this.pageRoot(page, "dw-drawers-page");
+        const commode = this.container({ parent: layout, className: "dw-commode" });
+        this.mirror(layout, () => null);
+
+        const total = el("span", "dw-commode__total");
+        const head = el("div", "dw-commode__head");
+        head.append(
+            el("h2", "dw-commode__title", t("folders.commode")),
+            total,
+            button("dw-btn dw-btn--dark", t("folders.create"), "plus", () => void this.createDrawer())
+        );
+        const body = el("div", "dw-commode__body");
+        const chest = el("div", "dw-chest");
+        const drawer = el("div", "dw-drawer");
+        drawer.setAttribute("role", "region");
+        body.append(chest, drawer);
+        commode.append(head, body);
+
+        const search = el("label", "dw-search");
+        const input = el("input");
+        input.type = "search";
+        input.placeholder = t("folders.search");
+        input.setAttribute("aria-label", t("folders.search"));
+        input.spellcheck = false;
+        input.value = this.drawerQuery;
+        input.addEventListener("input", () => {
+            this.drawerQuery = input.value.trim();
+            renderChest();
+        });
+        search.append(armoireIcon("search"), input);
+        const sorts = el("div", "dw-sorts");
+        sorts.setAttribute("role", "group");
+        sorts.setAttribute("aria-label", t("folders.sort"));
+        const sortButtons = SORTS.map((sort) => {
+            const option = button("", t(`folders.sort_${sort}`), undefined, () => {
+                this.drawerSort = sort;
+                sortButtons.forEach((other, index) => other.setAttribute("aria-pressed", String(SORTS[index] === sort)));
+                renderChest();
+            });
+            option.setAttribute("aria-pressed", String(sort === this.drawerSort));
+            return option;
+        });
+        sorts.append(...sortButtons);
+        const tools = el("div", "dw-chest__tools");
+        tools.append(search, sorts);
+
+        const list = el("div", "dw-chest__list");
+        const rail = el("nav", "dw-rail");
+        rail.setAttribute("aria-label", t("folders.jump"));
+        const inside = el("div", "dw-chest__inside");
+        inside.append(list, rail);
+        const top = el("div", "dw-chest__top");
+        const base = el("div", "dw-chest__base");
+        top.setAttribute("aria-hidden", "true");
+        base.setAttribute("aria-hidden", "true");
+        const frame = el("div", "dw-chest__frame");
+        frame.append(top, inside, base);
+        chest.append(tools, frame);
+
+        const changed = () => {
+            renderChest();
+            this.renderDrawer(drawer, changed);
+        };
+        const renderChest = () => {
+            total.textContent = t("folders.total", { drawers: store().folders.length, outfits: store().outfits.length });
+            this.renderChest(list, rail, changed);
+        };
+        changed();
     }
 
-    private renderFolders(body: HTMLElement): void {
-        body.replaceChildren();
-        for (const folder of store().folders) body.append(this.folderLine(folder, body));
+    private sortedDrawers(names: string[]): string[] {
+        const sorted = [...names];
+        if (this.drawerSort === "az") sorted.sort((a, b) => folderLabel(a).localeCompare(folderLabel(b)));
+        if (this.drawerSort === "size") sorted.sort((a, b) => outfitsIn(b).length - outfitsIn(a).length || folderLabel(a).localeCompare(folderLabel(b)));
+        if (this.drawerSort === "recent") {
+            // Opened this session first, then the newest made.
+            const all = store().folders;
+            const rank = (folder: string) => {
+                const opened = session.recentFolders.indexOf(folder);
+                return opened >= 0 ? opened : session.recentFolders.length + (all.length - all.indexOf(folder));
+            };
+            sorted.sort((a, b) => rank(a) - rank(b));
+        }
+        return sorted;
     }
 
-    private folderLine(folder: string, body: HTMLElement): HTMLElement {
-        const line = el("div", "dw-form-row");
-        const texts = el("div", "dw-form-row__texts");
-        texts.append(el("p", "dw-form-row__label", folderLabel(folder)), el("p", "dw-form-row__description", t("folders.outfits", { count: outfitsIn(folder).length })));
-        const controls = el("div", "dw-form-row__control");
-        controls.append(iconButton(faFolderOpen, t("folders.open"), () => {
-            session.folder = folder;
-            this.selected.clear();
-            toasts.info({ message: t("toasts.folder_opened", { folder: folderLabel(folder) }) });
+    private renderChest(list: HTMLElement, rail: HTMLElement, changed: () => void): void {
+        const scroll = list.scrollTop;
+        const query = fold(this.drawerQuery);
+        const pins = pinnedFolders();
+        const found = store().folders.filter((folder) => !query || fold(folderLabel(folder)).includes(query));
+        const pinned = query ? [] : [MAIN_FOLDER, ...pins].filter((folder) => found.includes(folder));
+        const rest = this.sortedDrawers(found.filter((folder) => !pinned.includes(folder)));
+        const anchors = new Map<string, HTMLElement>();
+        const lettered = this.drawerSort === "az" && !query;
+
+        const tiles = (folders: string[], withLetters: boolean) => {
+            const grid = el("div", "dw-chest__tiles");
+            for (const folder of folders) {
+                const tile = this.drawerTile(folder, pins.includes(folder), changed);
+                const letter = fold(folderLabel(folder)).charAt(0).toUpperCase();
+                if (withLetters && letter && !anchors.has(letter)) anchors.set(letter, tile);
+                grid.append(tile);
+            }
+            return grid;
+        };
+        const children: HTMLElement[] = [];
+        if (pinned.length) children.push(el("p", "dw-chest__group", t("folders.pinned")), tiles(pinned, false));
+        if (rest.length) children.push(el("p", "dw-chest__group", t(query ? "folders.results" : "folders.all", { count: rest.length })), tiles(rest, lettered));
+        if (found.length === 0) {
+            const none = el("div", "dw-chest__none");
+            none.append(
+                el("p", "", t("folders.no_match", { query: this.drawerQuery })),
+                button("dw-btn dw-btn--gold", t("folders.create_named", { query: this.drawerQuery }), "plus", () => void this.createDrawer(this.drawerQuery))
+            );
+            children.push(none);
+        }
+        list.replaceChildren(...children);
+        list.scrollTop = scroll;
+
+        rail.hidden = anchors.size < 2;
+        rail.replaceChildren(...[...anchors].map(([letter, tile]) => {
+            const jump = button("", letter, undefined, () => {
+                list.scrollTop = Math.max(0, tile.offsetTop - tile.offsetHeight * 0.9);
+            });
+            jump.setAttribute("aria-label", t("folders.letter", { letter }));
+            return jump;
         }));
-        if (folder !== MAIN_FOLDER) {
-            controls.append(
-                iconButton(faPen, t("folders.rename"), () => void this.renameFolder(folder, body)),
-                iconButton(faTrashCan, t("common.delete"), () => void this.deleteFolder(folder, body), "dw-iconbtn--danger")
+    }
+
+    private drawerTile(folder: string, pinned: boolean, changed: () => void): HTMLElement {
+        const tile = el("button", "dw-tile");
+        tile.type = "button";
+        tile.setAttribute("aria-pressed", String(folder === this.openDrawer));
+        tile.title = folderLabel(folder);
+        const count = el("span", "dw-tile__count");
+        if (folder === MAIN_FOLDER) count.append(this.mark("lock", t("folders.default")));
+        if (pinned) count.append(this.mark("pin", t("folders.pinned_mark"), true));
+        count.append(el("span", "", countText(outfitsIn(folder).length)));
+        const texts = el("span", "dw-tile__texts");
+        texts.append(el("span", "dw-tile__name", folderLabel(folder)), count);
+        const knob = el("span", "dw-tile__knob");
+        knob.setAttribute("aria-hidden", "true");
+        tile.append(texts, knob);
+        tile.addEventListener("click", () => {
+            this.openDrawer = folder;
+            changed();
+        });
+        tile.addEventListener("dblclick", () => this.openInRack(folder));
+        return tile;
+    }
+
+    private mark(glyph: ArmoireIcon, label: string, filled = false): SVGElement {
+        const svg = armoireIcon(glyph, filled);
+        svg.removeAttribute("aria-hidden");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", label);
+        return svg;
+    }
+
+    private renderDrawer(panel: HTMLElement, changed: () => void): void {
+        const folder = this.openDrawer && folderExists(this.openDrawer) ? this.openDrawer : MAIN_FOLDER;
+        this.openDrawer = folder;
+        const outfits = outfitsIn(folder);
+        const isMain = folder === MAIN_FOLDER;
+        panel.setAttribute("aria-label", t("folders.open_drawer"));
+
+        const texts = el("div");
+        texts.append(
+            el("p", "dw-kicker", t("folders.open_drawer")),
+            el("h3", "dw-drawer__name", folderLabel(folder)),
+            el("p", "dw-drawer__count", isMain ? `${countText(outfits.length)} · ${t("folders.default_note")}` : countText(outfits.length))
+        );
+        const actions = el("div", "dw-drawer__actions");
+        const open = button("dw-btn dw-btn--gold", t("folders.open_in_rack"), undefined, () => this.openInRack(folder));
+        open.append(armoireIcon("arrow"));
+        actions.append(open);
+        if (!isMain) {
+            const pinned = pinnedFolders().includes(folder);
+            const pin = iconButton(`dw-square ${pinned ? "dw-square--pinned" : "dw-square--dark"}`, "pin", t(pinned ? "folders.unpin" : "folders.pin"), () => {
+                if (guarded(() => setPinned(folder, !pinned)) === null) return;
+                changed();
+            });
+            pin.setAttribute("aria-pressed", String(pinned));
+            actions.append(
+                pin,
+                iconButton("dw-square dw-square--dark", "pen", t("folders.rename"), () => void this.renameDrawer(folder, changed)),
+                iconButton("dw-square dw-square--dark dw-square--rose", "trash", t("folders.delete"), () => this.deleteDrawer(folder, changed))
             );
         }
-        line.append(texts, controls);
-        return line;
+        const head = el("div", "dw-drawer__head");
+        head.append(texts, actions);
+
+        window.clearTimeout(this.metaTimer);
+        this.metaQueue = [];
+        let content: HTMLElement;
+        if (outfits.length) {
+            content = el("div", "dw-drawer__list");
+            for (const outfit of outfits) {
+                const slip = el("button", "dw-slip");
+                slip.type = "button";
+                slip.title = outfit.name;
+                const meta = el("span", "dw-slip__meta");
+                slip.append(el("span", "dw-slip__name", outfit.name), meta);
+                slip.addEventListener("click", () => {
+                    session.focused = outfit.name;
+                    this.openInRack(folder);
+                });
+                this.metaQueue.push([meta, outfit]);
+                content.append(slip);
+            }
+        } else {
+            content = el("div", "dw-drawer__empty");
+            content.append(armoireIcon("drawers"), el("p", "dw-drawer__empty-title", t("folders.empty_title")), el("p", "dw-drawer__empty-text", t("folders.empty_text")));
+        }
+        panel.replaceChildren(head, content);
+        this.fillMeta();
     }
 
-    private async createFolder(body: HTMLElement): Promise<void> {
+    private openInRack(folder: string): void {
+        openFolder(folder);
+        this.selected.clear();
+        this.query = "";
+        this.tabs?.select(TAB.outfits);
+    }
+
+    private async createDrawer(suggested = ""): Promise<void> {
         const taken = (name: string) => (folderExists(name) ? t("names.folder_exists") : null);
-        const name = await askName(t("dialogs.folder_name"), "folder", { taken });
+        const name = await askName(t("dialogs.folder_name"), "folder", { value: suggested, taken });
         if (!name || guarded(() => createFolder(name)) === null) return;
         toasts.success({ message: t("toasts.folder_created", { folder: name }) });
-        this.renderFolders(body);
+        this.openDrawer = name;
+        this.drawerQuery = "";
+        this.reloadPage();
     }
 
-    private async renameFolder(folder: string, body: HTMLElement): Promise<void> {
+    private async renameDrawer(folder: string, changed: () => void): Promise<void> {
         const taken = (name: string) => (name === folder ? t("names.unchanged") : folderExists(name) ? t("names.folder_exists") : null);
         const name = await askName(t("dialogs.rename_folder", { folder }), "folder", { value: folder, taken });
         if (!name || guarded(() => renameFolder(folder, name)) === null) return;
         toasts.success({ message: t("toasts.folder_renamed", { folder: name }) });
-        this.renderFolders(body);
+        this.openDrawer = name;
+        changed();
     }
 
-    private async deleteFolder(folder: string, body: HTMLElement): Promise<void> {
+    private deleteDrawer(folder: string, changed: () => void): void {
         if (outfitsIn(folder).length > 0) {
             toasts.error({ message: t("toasts.folder_not_empty") });
             return;
         }
         if (!guarded(() => deleteFolder(folder))) return;
         toasts.success({ message: t("toasts.folder_deleted", { folder }) });
-        this.renderFolders(body);
+        this.openDrawer = MAIN_FOLDER;
+        changed();
     }
 
-    private backupPage(page: HTMLElement): void {
-        this.pageHead(page, t("nav.backup"), t("backup.intro"));
-        const files = this.section({ parent: page, title: t("backup.files") });
-        this.actionRow(files, t("backup.save"), t("backup.save_hint"), t("backup.save_button"), () => backupToFile());
-        this.actionRow(files, t("backup.restore"), t("backup.restore_hint"), t("backup.restore_button"), () => void restoreFromFile());
-        const other = this.section({ parent: page, title: t("backup.other") });
-        this.actionRow(other, t("backup.import_bcom"), t("backup.import_bcom_hint"), t("backup.import_button"), () => void importBcomAgain());
-        const danger = this.section({ parent: page, title: t("backup.danger") });
-        this.actionRow(danger, t("backup.delete_all"), t("backup.delete_all_hint"), t("common.delete"), () => void this.deleteAll(), "danger");
+    /** Rebuilds the open page, its search box included. */
+    private reloadPage(): void {
+        const page = this.page;
+        this.tabs?.select(page === TAB.outfits ? TAB.folders : TAB.outfits);
+        this.tabs?.select(page);
     }
 
-    private actionRow(parent: HTMLElement, label: string, description: string, text: string, onClick: () => void, variant: "secondary" | "danger" = "secondary"): void {
-        const slot = this.row({ parent, label, description });
-        this.button({ parent: slot, text, variant, onClick });
-    }
+    // ---- Sauvegarde & Réglages: the chest and the settings ----------------------------------------
 
-    private settingsPage(page: HTMLElement): void {
-        this.pageHead(page, t("nav.settings"));
-        const general = this.section({ parent: page, title: t("settings.general") });
-        const language = this.row({ parent: general, label: t("settings.language") });
+    private vaultPage(page: HTMLElement, current: "backup" | "settings"): void {
+        const layout = this.pageRoot(page, "dw-vault-page");
+        const column = this.container({ parent: layout, className: "dw-vault-col" });
+        this.mirror(layout, () => null);
+
+        const vault = this.card(column, "chest", t("backup.title"), t("backup.intro"), current === "backup");
+        vault.append(
+            this.cell("save", t("backup.save"), t("backup.save_hint"), button("dw-btn dw-btn--gold", t("backup.save_button"), undefined, () => backupToFile())),
+            this.cell("restore", t("backup.restore"), t("backup.restore_hint"), button("dw-btn dw-btn--line", t("backup.restore_button"), undefined, () => void this.afterAsync(restoreFromFile()))),
+            this.cell("importCode", t("backup.import_bcom"), t("backup.import_bcom_hint"), button("dw-btn dw-btn--line", t("backup.import_button"), undefined, () => void this.afterAsync(importBcomAgain()))),
+            this.cell("trash", t("backup.delete_all"), t("backup.delete_all_hint"), button("dw-btn dw-btn--danger", t("backup.delete_button"), undefined, () => void this.deleteAll()), true)
+        );
+
+        const settings = this.card(column, "gear", t("settings.title"), t("settings.intro"), current === "settings");
+        const language = el("div", "dw-cell");
+        language.append(el("p", "dw-cell__title", t("settings.language")));
         const items = [{ label: t("settings.language_auto"), value: "" }, ...LANGUAGES.map((entry) => ({ label: entry.name, value: entry.code }))];
-        this.segmented({ parent: language, items, value: store().settings.language ?? "", onChange: (value) => this.setLanguage(value), menu: true });
-        const storage = this.row({ parent: general, label: t("settings.storage"), description: t("settings.storage_hint") });
-        storage.append(el("span", "dw-form-row__value", t("settings.storage_value", { count: store().outfits.length, size: (storedSize() / 1024).toFixed(1) })));
+        this.segmented({ parent: language, items, value: store().settings.language ?? "", label: t("settings.language"), onChange: (value) => this.setLanguage(value) });
 
-        const about = this.section({ parent: page, title: t("settings.about") });
-        this.text({ parent: about, text: t("settings.version", { version: MOD_VERSION }) });
-        this.text({ parent: about, text: t("settings.credits"), tone: "muted" });
-        this.text({ parent: about, text: t("settings.licenses"), tone: "small" });
+        const used = store().outfits.length;
+        const gauge = el("p", "dw-gauge", String(used));
+        gauge.append(el("span", "", ` ${t("settings.storage_max", { max: LIMITS.outfits })}`));
+        const meter = el("div", "dw-meter");
+        meter.setAttribute("role", "meter");
+        meter.setAttribute("aria-label", t("settings.storage"));
+        meter.setAttribute("aria-valuemin", "0");
+        meter.setAttribute("aria-valuemax", String(LIMITS.outfits));
+        meter.setAttribute("aria-valuenow", String(used));
+        const fill = el("div", "dw-meter__fill");
+        fill.style.width = `${Math.min(100, (used / LIMITS.outfits) * 100)}%`;
+        meter.append(fill);
+        const storage = el("div", "dw-cell");
+        storage.append(
+            el("p", "dw-cell__title", t("settings.storage")),
+            gauge,
+            meter,
+            el("p", "dw-cell__strong", t("settings.storage_details", { drawers: store().folders.length, size: (storedSize() / 1024).toFixed(1) })),
+            el("p", "dw-cell__text", t("settings.storage_hint"))
+        );
+
+        const about = el("div", "dw-cell");
+        about.append(
+            el("p", "dw-cell__title", t("settings.about")),
+            el("p", "dw-cell__version", t("settings.version", { version: MOD_VERSION })),
+            el("p", "dw-cell__text", t("settings.credits")),
+            el("p", "dw-cell__text", t("settings.licenses"))
+        );
+        settings.append(language, storage, about);
+    }
+
+    /** A parchment card with a wooden title band; returns where its cells go. */
+    private card(parent: HTMLElement, glyph: ArmoireIcon, title: string, intro: string, current: boolean): HTMLElement {
+        const card = el("section", `dw-vault dw-paper${current ? " dw-vault--current" : ""}`);
+        card.setAttribute("aria-label", title);
+        const texts = el("div");
+        texts.append(el("h2", "dw-vault__title", title), el("p", "dw-vault__intro", intro));
+        const head = el("div", "dw-vault__head");
+        head.append(armoireIcon(glyph), texts);
+        const cells = el("div", "dw-vault__cells");
+        card.append(head, cells);
+        parent.append(card);
+        return cells;
+    }
+
+    private cell(glyph: ArmoireIcon, title: string, text: string, action: HTMLElement, danger = false): HTMLElement {
+        const cell = el("div", `dw-cell${danger ? " dw-cell--danger" : ""}`);
+        const badge = el("span", "dw-cell__badge");
+        badge.append(armoireIcon(glyph));
+        cell.append(badge, el("p", "dw-cell__title", title), el("p", "dw-cell__text", text), el("div", "dw-cell__spacer"), action);
+        return cell;
     }
 
     private setLanguage(code: string): void {

@@ -1,8 +1,12 @@
 import { logger } from "@/sdk/log";
-import { LOCK_PROPERTIES, lockWornItem, withPadlock, type PadlockChoice } from "./padlocks";
+import { modSection } from "./modSlots";
+import { LOCK_PROPERTIES, lockWornItem, stripLock, withPadlock, type PadlockChoice } from "./padlocks";
 import type { OutfitItem } from "./types";
 
-export type Section = "restraints" | "clothing" | "cosplay" | "hair" | "body";
+export type Section = "clothing" | "cosplay" | "hair" | "body" | "restraints" | "collar" | "piercings";
+
+const COLLAR = new Set(["ItemNeck", "ItemNeckAccessories", "ItemNeckRestraints"]);
+const PIERCINGS = new Set(["ItemNipplesPiercings", "ItemVulvaPiercings"]);
 
 const VANILLA_HAIR = new Set(["HairFront", "HairBack"]);
 /** echo-clothing-ext's hair, drawn over the vanilla one; its copy groups ("_stack") draw from these. */
@@ -27,9 +31,12 @@ export const groupOf = (name: string): AssetGroup | undefined => AssetGroup.find
 
 export function sectionOf(name: string): Section {
     const group = groupOf(name);
-    if (group?.Category === "Item") return "restraints";
-    if (group?.Clothing) return "clothing";
+    // A clothing add-on's slot, that add-on not loaded: its table says where it goes.
+    if (!group) return modSection(name, sectionOf) ?? (isHairGroup(name) ? "hair" : "body");
+    if (group.Category === "Item") return COLLAR.has(name) ? "collar" : PIERCINGS.has(name) ? "piercings" : "restraints";
+    // Before Clothing: BC flags its cosplay groups (wings, tails...) as clothing too.
     if (group?.BodyCosplay) return "cosplay";
+    if (group?.Clothing) return "clothing";
     return isHairGroup(name) ? "hair" : "body";
 }
 
@@ -38,15 +45,19 @@ const isClothing = (group: AssetGroup | undefined) => isAppearance(group) && !!g
 const isBody = (name: string, group: AssetGroup | undefined) =>
     isAppearance(group) && !group?.Clothing && !group?.BodyCosplay && !isHairGroup(name);
 
+/** Someone else who refuses changes to her cosplay items (BC's own rule). */
+export const blocksCosplay = (target: Character) => !isOwnCharacter(target) && target.OnlineSharedSettings?.BlockBodyCosplay === true;
+
 /**
  * Which slots take the outfit's item. Body slots are opt-in (in `toggled` = apply), the others opt-out (in `toggled` = keep mine).
- * On someone else, only clothing and restraints apply.
+ * On someone else, only clothing and restraints apply, and cosplay items not when she blocks them.
  */
-export function shouldApplyGroup(own: boolean, toggled: ReadonlySet<string>, hairOnly: boolean): (name: string) => boolean {
+export function shouldApplyGroup(own: boolean, toggled: ReadonlySet<string>, hairOnly: boolean, noCosplay = false): (name: string) => boolean {
     return (name) => {
         if (!name || (hairOnly && !isMainHair(name))) return false;
         const group = groupOf(name);
         if (!own && isAppearance(group) && !group?.Clothing) return false;
+        if (noCosplay && group?.BodyCosplay) return false;
         return isBody(name, group) ? toggled.has(name) : !toggled.has(name);
     };
 }
@@ -136,9 +147,9 @@ function restoreSavedLock(target: Character, worn: Item, saved: ItemProperties):
     }
 }
 
-function setPadlock(target: Character, worn: Item, saved: ItemProperties | undefined, padlock: PadlockChoice): void {
+function setPadlock(target: Character, worn: Item, saved: ItemProperties | undefined, padlock: PadlockChoice, skipLocks?: ReadonlySet<string>): void {
     if (padlock === "keep") {
-        if (saved) restoreSavedLock(target, worn, saved);
+        if (saved && !(saved.LockedBy && skipLocks?.has(saved.LockedBy))) restoreSavedLock(target, worn, saved);
         return;
     }
     if (worn.Property) ValidationDeleteLock(worn.Property, false);
@@ -183,6 +194,8 @@ function isLocked(target: Character, group: string): boolean {
 export interface ApplyOptions {
     shouldApply?: (group: string) => boolean
     padlock?: PadlockChoice
+    /** With "keep": lock types left off. */
+    skipLocks?: ReadonlySet<string>
     /** "push" syncs the result with the server and the room; "preview" redraws without anyone's hooks. */
     refresh?: "push" | "local" | "preview"
 }
@@ -218,7 +231,7 @@ export function applyItems(target: Character, items: OutfitItem[], options: Appl
         if (!worn) continue;
         applySavedDifficulty(worn, item.Difficulty);
         restoreProperties(target, worn, saved);
-        setPadlock(target, worn, saved, padlock);
+        setPadlock(target, worn, saved, padlock, options.skipLocks);
     }
     refresh(target, options.refresh ?? "local");
 }
@@ -250,14 +263,26 @@ export function captureItems(target: Character): OutfitItem[] {
  * What wearing `source` with these slot choices would leave on `target`: the outfit's item where it applies, the worn one elsewhere.
  * Only slots the outfit covers or the player ticked are kept.
  */
-export function filteredItems(target: Character, source: OutfitItem[], toggled: ReadonlySet<string>, hairOnly: boolean): OutfitItem[] {
-    const shouldApply = shouldApplyGroup(isOwnCharacter(target), toggled, hairOnly);
+export function filteredItems(target: Character, source: OutfitItem[], toggled: ReadonlySet<string>, hairOnly: boolean, skipLocks?: ReadonlySet<string>): OutfitItem[] {
+    const shouldApply = shouldApplyGroup(isOwnCharacter(target), toggled, hairOnly, blocksCosplay(target));
     const fromOutfit = new Map(source.filter((item) => item?.Group && item.Name).map((item) => [item.Group, item]));
     const worn = new Map<string, Item>(target.Appearance.map((item) => [item.Asset?.Group?.Name, item]));
     const groups = new Set([...fromOutfit.keys(), ...toggled]);
     return [...groups]
-        .map((group) => (shouldApply(group) ? fromOutfit.get(group) ?? null : serializeItem(worn.get(group))))
+        .map((group) => (shouldApply(group) ? withoutLocks(fromOutfit.get(group) ?? null, skipLocks) : serializeItem(worn.get(group))))
         .filter((item): item is OutfitItem => item !== null);
+}
+
+function withoutLocks(item: OutfitItem | null, skipLocks: ReadonlySet<string> | undefined): OutfitItem | null {
+    const lock = item?.Property?.LockedBy;
+    if (!item?.Property || !lock || !skipLocks?.has(lock)) return item;
+    const property = stripLock(item.Property);
+    return { ...item, Property: Object.keys(property).length ? property : undefined };
+}
+
+/** The lock types the outfit's items carry, in a stable order. */
+export function lockTypesOf(items: readonly OutfitItem[]): string[] {
+    return [...new Set(items.map((item) => item?.Property?.LockedBy).filter((lock): lock is AssetLockType => typeof lock === "string" && !!lock))].sort();
 }
 
 const canLock = (item: OutfitItem) => !!AssetGet(Player.AssetFamily, item.Group as AssetGroupName, item.Name)?.AllowLock;

@@ -26,8 +26,10 @@ function usedKeys(): string[] {
 const TEMPLATED = [
     ...["empty", "format", "not_outfit", "invalid_items"].map((key) => `codes.${key}`),
     ...["empty", "too_long", "reserved"].map((key) => `names.${key}`),
-    ...["restraints", "clothing", "cosplay", "hair", "body"].flatMap((key) => [`options.sections.${key}`, `options.hints.${key}`]),
+    ...["clothing", "cosplay", "hair", "body", "restraints", "collar", "piercings", "locks"].map((key) => `options.sections.${key}`),
+    ...["keep", "apply", "remove"].map((key) => `options.legend_${key}`),
     ...["locked", "fixed", "keep", "apply", "remove"].map((key) => `options.state_${key}`),
+    ...["az", "recent", "size"].map((key) => `folders.sort_${key}`),
     ...["zones", "blocked", "locks", "dogs", "save", "appearance", "codes", "clear", "new"].map((key) => `studio.help_${key}`)
 ];
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { normalizeItem, partialCraft, restoreProperties, sameCraft } from "@/outfits/apply";
+import { filteredItems, lockTypesOf, normalizeItem, partialCraft, restoreProperties, sameCraft, sectionOf, shouldApplyGroup } from "@/outfits/apply";
+import type { OutfitItem } from "@/outfits/types";
 
 const crafter = { name: "Me", number: 1 };
 
@@ -108,5 +109,65 @@ describe("normalizeItem", () => {
         const craft = { Name: "Belt", Item: "ModularChastityBelt" };
         const item = normalizeItem({ N: "ModularChastityBelt", G: "ItemPelvis", C: ["#CC43C8"], P: { TypeRecord: { a: 1 } }, K: craft });
         expect(item).toEqual({ Name: "ModularChastityBelt", Group: "ItemPelvis", Color: ["#CC43C8"], Difficulty: undefined, Property: { TypeRecord: { a: 1 } }, Craft: craft });
+    });
+});
+
+/** Stands in for BC's groups: only the flags sectionOf and shouldApplyGroup read. */
+function stubGroups(): void {
+    const group = (Name: string, Category: string, flags: Partial<AssetGroup> = {}) => ({ Name, Category, ...flags });
+    Object.assign(globalThis, {
+        AssetGroup: [
+            group("Cloth", "Appearance", { Clothing: true }),
+            group("Wings", "Appearance", { Clothing: true, BodyCosplay: true }),
+            group("HairFront", "Appearance"),
+            group("Eyes", "Appearance"),
+            group("ItemArms", "Item"),
+            group("ItemNeck", "Item"),
+            group("ItemNeckAccessories", "Item"),
+            group("ItemNipplesPiercings", "Item"),
+            group("ItemVulvaPiercings", "Item")
+        ]
+    });
+}
+
+describe("sectionOf", () => {
+    it("sorts groups like BCX's import categories", () => {
+        stubGroups();
+        expect(["Cloth", "Wings", "HairFront", "Eyes", "ItemArms", "ItemNeck", "ItemNeckAccessories", "ItemNipplesPiercings", "ItemVulvaPiercings"].map(sectionOf))
+            .toEqual(["clothing", "cosplay", "hair", "body", "restraints", "collar", "collar", "piercings", "piercings"]);
+    });
+
+    it("sorts the slots of echo-clothing-ext and SCE even when they are not loaded", () => {
+        stubGroups();
+        expect(["Cloth_笨笨蛋Luzi", "Wings_笨笨蛋Luzi", "新前发_Luzi_stack", "左眼_Luzi", "Liquid2_Luzi", "长袖子_Luzi"].map(sectionOf))
+            .toEqual(["clothing", "cosplay", "hair", "body", "cosplay", "clothing"]);
+        expect(["Cloth_SCE", "BodyMarkings2_SCE", "Unknown_Slot"].map(sectionOf)).toEqual(["clothing", "body", "body"]);
+    });
+
+    it("leaves cosplay items alone on someone who blocks them", () => {
+        stubGroups();
+        expect(shouldApplyGroup(false, new Set(), false, true)("Wings")).toBe(false);
+        expect(shouldApplyGroup(false, new Set(), false, true)("Cloth")).toBe(true);
+        expect(shouldApplyGroup(false, new Set(), false, false)("Wings")).toBe(true);
+    });
+});
+
+describe("locks by type", () => {
+    const locked = (Group: string, lock: string): OutfitItem => ({
+        Name: "Thing", Group, Property: { Effect: ["Lock"], LockedBy: lock, LockMemberNumber: 5, Password: "SECRET" } as unknown as ItemProperties
+    });
+
+    it("lists the outfit's lock types once each", () => {
+        expect(lockTypesOf([locked("ItemArms", "PasswordPadlock"), locked("ItemNeck", "MetalPadlock"), locked("ItemNeckAccessories", "MetalPadlock"), { Name: "Shirt", Group: "Cloth" }]))
+            .toEqual(["MetalPadlock", "PasswordPadlock"]);
+    });
+
+    it("leaves skipped lock types off a filtered copy", () => {
+        stubGroups();
+        const me = { Appearance: [] as Item[], IsPlayer: () => true, MemberNumber: 1 } as unknown as Character;
+        Object.assign(globalThis, { Player: me });
+        const items = filteredItems(me, [locked("ItemArms", "PasswordPadlock"), locked("ItemNeck", "MetalPadlock")], new Set(), false, new Set(["PasswordPadlock"]));
+        expect(items.find((item) => item.Group === "ItemArms")?.Property).toBeUndefined();
+        expect(items.find((item) => item.Group === "ItemNeck")?.Property?.LockedBy).toBe("MetalPadlock");
     });
 });

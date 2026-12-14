@@ -514,9 +514,10 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
 .dw-list-row .dw-tick { border-radius: 0.3em; }
 .dw-list-row--focused .dw-list-row__name { font-weight: 600; }
 .dw-tick:hover { border-color: var(--dw-accent-fill); background: var(--dw-hover); }
-.dw-list-row--selected .dw-tick, .dw-slot--keep .dw-tick { background: var(--dw-accent-fill); border-color: var(--dw-accent-fill); }
-.dw-list-row--selected .dw-tick svg, .dw-slot--keep .dw-tick svg, .dw-tick--on svg { opacity: 1; }
-.dw-tick--on { background: var(--dw-accent-fill); border-color: var(--dw-accent-fill); }
+/* In "Choose items", ticked = comes from the outfit; an emptied slot ticks in red. */
+.dw-list-row--selected .dw-tick, .dw-slot--apply .dw-tick { background: var(--dw-accent-fill); border-color: var(--dw-accent-fill); }
+.dw-slot--remove .dw-tick { background: var(--dw-danger); border-color: var(--dw-danger); color: #fff; }
+.dw-list-row--selected .dw-tick svg, .dw-slot--apply .dw-tick svg, .dw-slot--remove .dw-tick svg { opacity: 1; }
 .dw-check {
     appearance: none; -webkit-appearance: none; margin: 0; width: 1.2em; height: 1.2em; flex-shrink: 0; cursor: pointer;
     border: 1.5px solid var(--dw-line-strong); border-radius: 0.3em; background: var(--dw-field) center / 80% no-repeat;
@@ -550,9 +551,10 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
 /* No shrinking: with overflow hidden it would be cut to the box height and .dw-slots would have nothing to scroll. */
 .dw-slots__section { display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid var(--dw-hairline); border-radius: 0.6em; overflow: hidden; }
 .dw-slots__section[hidden] { display: none; }
-/* Opaque, with a ring of modal colour: rows scrolling under the tabs disappear cleanly. */
-.dw-slots__tabs {
-    position: sticky; top: 0; z-index: 1; flex-shrink: 0;
+.dw-slots__detail { display: flex; flex-direction: column; gap: 0.5em; }
+/* Opaque, with a ring of modal colour: rows scrolling under the header disappear cleanly, the way back stays in view. */
+.dw-slots__bar {
+    position: sticky; top: 0; z-index: 1; flex-shrink: 0; border: 1px solid var(--dw-hairline); border-radius: 0.6em;
     background: linear-gradient(var(--dw-fill), var(--dw-fill)), #e8ddc5; box-shadow: 0 0 0 0.45em #e8ddc5;
 }
 .dw-slots::-webkit-scrollbar { width: 10px; }
@@ -574,6 +576,18 @@ select.dw-popup:hover:not(:disabled) { border-color: var(--dw-accent-fill); }
 .dw-slot--remove { background: rgba(200, 64, 47, 0.08); }
 .dw-slot--remove .dw-slot__item { text-decoration: line-through; }
 .dw-slot--fixed { opacity: 0.55; cursor: default; }
+.dw-slot[aria-pressed] .dw-tick { border-radius: 0.3em; }
+.dw-cats { display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid var(--dw-hairline); border-radius: 0.6em; overflow: hidden; }
+.dw-cat { display: flex; align-items: center; gap: 0.6em; min-height: 2.3em; padding: 0.15em 0.4em 0.15em 0.8em; border-top: 1px solid var(--dw-line); }
+.dw-cat:first-child { border-top: none; }
+.dw-cat__label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.6em; cursor: pointer; font-weight: 600; color: var(--dw-accent-2); }
+.dw-cat__summary { font-size: 0.8em; color: var(--dw-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A text link, not eight framed buttons stacked in a column. */
+.dw-modal .dw-cat__more { font-size: 0.85em; padding: 0.25em 0.5em; border-color: transparent; background: none; box-shadow: none; color: var(--dw-accent-2); }
+.dw-modal .dw-cat__more::after { content: "›"; margin-left: 0.35em; font-size: 1.2em; line-height: 0.8; color: var(--dw-dim); }
+.dw-modal .dw-cat__more:hover { background: var(--dw-hover); }
+.dw-cat--off .dw-cat__label { color: var(--dw-dim); font-weight: 500; cursor: default; }
+.dw-cat--off .dw-cat__more { visibility: hidden; }
 /* A tint on top of the row's own state colour. */
 .dw-slot:not(.dw-slot--fixed):hover { background-image: linear-gradient(rgba(180, 138, 44, 0.14), rgba(180, 138, 44, 0.14)); }
 .dw-help { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 0.45em; text-align: left; }

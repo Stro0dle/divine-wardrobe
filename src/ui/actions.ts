@@ -5,11 +5,11 @@ import { choiceDialog, confirmDialog, promptDialog } from "@/sdk/ui/dialogs";
 import { showModal } from "@/sdk/ui/modal";
 import { toasts } from "@/sdk/ui/toasts";
 import { exportStore, outfitItems, outfitCode, store, type Outfit, type WardrobeStore } from "@/storage/store";
-import { applyItems, captureItems, filteredItems, isOwnCharacter, normalizeItem, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
+import { applyItems, blocksCosplay, captureItems, filteredItems, isOwnCharacter, normalizeItem, sectionOf, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
 import { decodeCode, encodeItems } from "@/outfits/codes";
 import { checkName, deleteEverything, deleteOutfits, findOutfit, freeSlots, importFromBcom, nameConflict, readBackup, renameOutfit, restoreBackup, restoreConflicts, saveOutfit, type NameKind, type RestoreMode } from "@/outfits/library";
 import { padlockSession } from "@/outfits/padlocks";
-import { session, togglesOf } from "@/outfits/session";
+import { clearChoices, lockSkipsOf, session, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
 
 /** Runs a store change; a failed save (storage full...) shows a toast instead of throwing. */
@@ -80,7 +80,8 @@ export async function saveFilteredCopy(target: Character, outfit: Outfit): Promi
     const name = await askOutfitName(t("dialogs.copy_name", { name: outfit.name }), session.folder);
     if (!name) return null;
     const source = (outfitItems(outfit) ?? []).map(normalizeItem);
-    return keep(name, filteredItems(target, source, togglesOf(outfit.name), !!outfit.isHairOnly));
+    const skipLocks = padlockSession.choice === "keep" ? lockSkipsOf(outfit.name) : undefined;
+    return keep(name, filteredItems(target, source, togglesOf(outfit.name), !!outfit.isHairOnly, skipLocks));
 }
 
 /** An imported code may come from anyone: its body is replaced by the player's, like saving someone else. */
@@ -187,11 +188,32 @@ export const currentShareCode = (target: Character) => encodeItems(withPadlockCh
 export const canDress = (target: Character) =>
     isOwnCharacter(target) || (typeof ServerChatRoomGetAllowItem === "function" ? ServerChatRoomGetAllowItem(Player, target) : !!target.AllowItem);
 
-export function confirmWear(target: Character, outfit: Outfit): Promise<boolean> {
-    const message = isOwnCharacter(target)
-        ? t("dialogs.confirm_wear", { name: outfit.name })
-        : t("dialogs.confirm_wear_other", { name: outfit.name, target: CharacterNickname(target) });
-    return confirmDialog(message, { ok: t("common.yes"), cancel: t("common.no") });
+const metaCache = new Map<string, string>();
+
+/** What a hanger says of an outfit: its pieces (hair and body aside), and whether some are padlocked. */
+export function outfitMeta(outfit: Outfit): string {
+    if (outfit.isHairOnly) return t("outfits.meta_hair");
+    const cached = metaCache.get(outfit.data);
+    if (cached !== undefined) return cached;
+    const items = outfitItems(outfit);
+    let meta: string;
+    if (!items) meta = t("outfits.meta_unreadable");
+    else {
+        let pieces = 0;
+        let hair = false;
+        let locked = false;
+        for (const item of items) {
+            const section = sectionOf(String(item.Group ?? ""));
+            if (section === "hair") hair = true;
+            if (section === "hair" || section === "body") continue;
+            pieces++;
+            if ((item.Property as { LockedBy?: unknown } | undefined)?.LockedBy) locked = true;
+        }
+        meta = pieces === 0 ? t(hair ? "outfits.meta_hair" : "outfits.meta_body") : t(pieces === 1 ? "outfits.meta_piece" : "outfits.meta_pieces", { count: pieces });
+        if (locked) meta = t("outfits.meta_locked", { pieces: meta });
+    }
+    metaCache.set(outfit.data, meta);
+    return meta;
 }
 
 /** Wears `outfit` on `target`; the focused outfit's slot choices apply, then are cleared. */
@@ -207,10 +229,12 @@ export function wear(target: Character, outfit: Outfit): boolean {
     }
     const focused = session.focused === outfit.name;
     const toggles = focused ? togglesOf(outfit.name) : new Set<string>();
+    const skipLocks = focused ? lockSkipsOf(outfit.name) : undefined;
     try {
         applyItems(target, items.map(normalizeItem), {
-            shouldApply: shouldApplyGroup(isOwnCharacter(target), toggles, !!outfit.isHairOnly),
+            shouldApply: shouldApplyGroup(isOwnCharacter(target), toggles, !!outfit.isHairOnly, blocksCosplay(target)),
             padlock: padlockSession.choice,
+            skipLocks,
             refresh: "push"
         });
     } catch (error) {
@@ -218,7 +242,7 @@ export function wear(target: Character, outfit: Outfit): boolean {
         toasts.error({ message: t("toasts.wear_failed") });
         return false;
     }
-    if (focused) session.toggles.delete(outfit.name);
+    if (focused) clearChoices(outfit.name);
     toasts.success({ message: t("toasts.outfit_worn", { name: outfit.name }) });
     return true;
 }
@@ -279,7 +303,7 @@ export async function restoreFromFile(): Promise<boolean> {
 
 async function restoreBackupFile(incoming: WardrobeStore): Promise<boolean> {
     const found = t("dialogs.restore_found", { count: incoming.outfits.length, folders: incoming.folders.length });
-    if (!(await confirmDialog(found, { ok: t("backup.restore") }))) return false;
+    if (!(await confirmDialog(found, { ok: t("backup.restore_button") }))) return false;
     const empty = freeSlots() === LIMITS.outfits;
     const mode = empty ? "replace" : await restoreMode(restoreConflicts(incoming));
     if (!mode) return false;

@@ -14,6 +14,8 @@ export interface Outfit {
 export interface WardrobeSettings {
     language?: string
     lastVersion?: string
+    /** Folders shown first in the chest of drawers. */
+    pinnedFolders?: string[]
     [key: string]: unknown
 }
 

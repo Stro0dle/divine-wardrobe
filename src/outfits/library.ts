@@ -1,6 +1,6 @@
 import { LIMITS, MAIN_FOLDER, RESERVED_NAMES } from "@/config";
 import { commit, emptyStore, mergeInto, normalize, readBcomStore, store, type Outfit, type WardrobeStore } from "@/storage/store";
-import { forgetInSession, renameInSession, resetSession, session } from "./session";
+import { forgetFolderInSession, forgetInSession, renameFolderInSession, renameInSession, resetSession, session } from "./session";
 import { encodeItems } from "./codes";
 import type { OutfitItem } from "./types";
 
@@ -106,6 +106,19 @@ export function moveWithinFolder(name: string, direction: -1 | 1): void {
 
 export const folderExists = (name: string) => store().folders.includes(name);
 
+/** Pins of folders that still exist (a restore can drop folders). */
+export function pinnedFolders(): string[] {
+    const pins = store().settings.pinnedFolders;
+    return Array.isArray(pins) ? pins.filter((folder) => folder !== MAIN_FOLDER && folderExists(folder)) : [];
+}
+
+export function setPinned(folder: string, pinned: boolean): void {
+    commit((wardrobe) => {
+        const pins = (wardrobe.settings.pinnedFolders ?? []).filter((existing) => existing !== folder);
+        wardrobe.settings.pinnedFolders = pinned ? [...pins, folder] : pins;
+    });
+}
+
 export function createFolder(name: string): void {
     commit((wardrobe) => {
         wardrobe.folders.push(name);
@@ -116,8 +129,9 @@ export function renameFolder(from: string, to: string): void {
     commit((wardrobe) => {
         wardrobe.folders = wardrobe.folders.map((folder) => (folder === from ? to : folder));
         for (const outfit of wardrobe.outfits.filter((existing) => existing.folder === from)) outfit.folder = to;
+        if (wardrobe.settings.pinnedFolders) wardrobe.settings.pinnedFolders = wardrobe.settings.pinnedFolders.map((folder) => (folder === from ? to : folder));
     });
-    if (session.folder === from) session.folder = to;
+    renameFolderInSession(from, to);
 }
 
 /** Only empty folders can go. */
@@ -125,8 +139,9 @@ export function deleteFolder(name: string): boolean {
     if (name === MAIN_FOLDER || outfitsIn(name).length > 0) return false;
     commit((wardrobe) => {
         wardrobe.folders = wardrobe.folders.filter((folder) => folder !== name);
+        if (wardrobe.settings.pinnedFolders) wardrobe.settings.pinnedFolders = wardrobe.settings.pinnedFolders.filter((folder) => folder !== name);
     });
-    if (session.folder === name) session.folder = MAIN_FOLDER;
+    forgetFolderInSession(name);
     return true;
 }
 
