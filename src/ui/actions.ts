@@ -86,27 +86,32 @@ export async function saveFilteredCopy(target: Character, outfit: Outfit): Promi
     return keep(name, filteredItems(target, source, togglesOf(outfit.name), !!outfit.isHairOnly, skipLocks));
 }
 
-/** The code's items this game knows, hair and body included, read back as a save would store them. */
-function importedItems(items: OutfitItem[]): OutfitItem[] {
+/** The code's items this game knows, read back as a save would store them. Body slots only when asked. */
+function importedItems(items: OutfitItem[], withBody: boolean): OutfitItem[] {
     const temp = CharacterLoadSimple("DivineWardrobe_Import");
-    temp.Appearance = items.flatMap((item) => {
+    temp.Appearance = items.filter((item) => withBody || sectionOf(item.Group) !== "body").flatMap((item) => {
         const asset = AssetGet(temp.AssetFamily, item.Group as AssetGroupName, item.Name);
         return asset ? [{ Asset: asset, Color: item.Color ?? "Default", Property: item.Property ?? {}, Craft: item.Craft } as Item] : [];
     });
     return captureItems(temp);
 }
 
-async function importText(code: string, suggested?: string): Promise<string | null> {
+async function importText(code: string, withBody: boolean, suggested?: string): Promise<string | null> {
     const decoded = decodeCode(code);
     if ("error" in decoded) {
         toasts.error({ message: t(`codes.${decoded.error}`) });
         return null;
     }
+    const items = importedItems(decoded.items, withBody);
+    if (items.length === 0) {
+        toasts.error({ message: t(withBody ? "codes.invalid_items" : "codes.body_only") });
+        return null;
+    }
     const name = await askOutfitName(t("dialogs.outfit_name"), session.folder, suggested);
-    return name ? keep(name, importedItems(decoded.items)) : null;
+    return name ? keep(name, items) : null;
 }
 
-type ImportSource = { text: string } | { file: File };
+type ImportSource = ({ text: string } | { file: File }) & { withBody: boolean };
 
 function importDialog(): Promise<ImportSource | null> {
     return new Promise((resolve) => {
@@ -117,13 +122,20 @@ function importDialog(): Promise<ImportSource | null> {
         input.spellcheck = false;
         input.className = "dw-input";
         input.placeholder = t("dialogs.code_placeholder");
+        const body = document.createElement("input");
+        body.type = "checkbox";
+        body.className = "dw-check";
+        const bodyRow = document.createElement("label");
+        bodyRow.className = "dw-cat__label";
+        bodyRow.style.marginTop = "0.8em";
+        bodyRow.append(body, t("dialogs.import_body"));
         showModal({
             title: t("outfits.import_code"),
-            body: [label, input],
+            body: [label, input, bodyRow],
             buttons: [
                 { text: t("common.cancel"), variant: "secondary", onClick: () => resolve(null) },
-                { text: t("dialogs.import_file"), variant: "secondary", onClick: () => void pickFile().then((file) => resolve(file ? { file } : null)) },
-                { text: t("dialogs.import_ok"), variant: "primary", onClick: () => resolve({ text: input.value.trim() }) }
+                { text: t("dialogs.import_file"), variant: "secondary", onClick: () => void pickFile().then((file) => resolve(file ? { file, withBody: body.checked } : null)) },
+                { text: t("dialogs.import_ok"), variant: "primary", onClick: () => resolve({ text: input.value.trim(), withBody: body.checked }) }
             ],
             onDismiss: () => resolve(null)
         });
@@ -131,21 +143,21 @@ function importDialog(): Promise<ImportSource | null> {
 }
 
 /** A .json file: one outfit (item list), or a whole backup, which goes through restore. */
-async function importFile(file: File): Promise<boolean> {
+async function importFile(file: File, withBody: boolean): Promise<boolean> {
     const text = await file.text();
     const backup = readBackup(text);
     if (backup) return restoreBackupFile(backup);
     if (!hasRoom()) return false;
     const suggested = file.name.replace(/\.[^.]*$/, "").slice(0, LIMITS.outfitName);
-    return (await importText(text, suggested)) !== null;
+    return (await importText(text, withBody, suggested)) !== null;
 }
 
 export async function importOutfit(): Promise<boolean> {
     const source = await importDialog();
     if (!source) return false;
-    if ("file" in source) return importFile(source.file);
+    if ("file" in source) return importFile(source.file, source.withBody);
     if (!source.text || !hasRoom()) return false;
-    return (await importText(source.text)) !== null;
+    return (await importText(source.text, source.withBody)) !== null;
 }
 
 export async function rename(outfit: Outfit): Promise<void> {

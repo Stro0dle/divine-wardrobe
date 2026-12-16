@@ -19,6 +19,11 @@ const SKIPPED_PROPERTIES = new Set<string>([...LOCK_PROPERTIES, "Expression", "E
 /** Characters made from the player's own data (Studio dummy, previews): dressed like the player, hair and body included. */
 const ownDummies = new WeakSet<Character>();
 
+/** No item scripts on our mannequins: BC runs them for MemberNumber-less characters, and vibrators then post to the room. */
+export function muteScripts(character: Character): void {
+    Object.defineProperty(character, "RunScripts", { get: () => false, set: () => undefined, configurable: true });
+}
+
 export function markOwnDummy(character: Character): void {
     ownDummies.add(character);
 }

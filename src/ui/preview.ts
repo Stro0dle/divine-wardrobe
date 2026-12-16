@@ -1,4 +1,4 @@
-import { applyItems, blocksCosplay, isOwnCharacter, markOwnDummy, normalizeItem, refreshPreview, shouldApplyGroup } from "@/outfits/apply";
+import { applyItems, blocksCosplay, isOwnCharacter, markOwnDummy, muteScripts, normalizeItem, refreshPreview, shouldApplyGroup } from "@/outfits/apply";
 import { padlockSession } from "@/outfits/padlocks";
 import { session } from "@/outfits/session";
 import { outfitItems, type Outfit } from "@/storage/store";
@@ -31,7 +31,10 @@ const takeOffOf = (outfit: Outfit): ReadonlySet<string> =>
     (draft?.outfit === outfit.name ? draft.takeOff : session.takeOff.get(outfit.name)) ?? NONE;
 
 function previewCharacter(): Character {
-    character ??= CharacterLoadSimple("DivineWardrobe_Preview");
+    if (!character) {
+        character = CharacterLoadSimple("DivineWardrobe_Preview");
+        muteScripts(character);
+    }
     return character;
 }
 

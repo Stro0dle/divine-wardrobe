@@ -259,6 +259,7 @@
         "paste_or_file": "Colle un code de tenue ou son JSON, ou charge un fichier .json.",
         "import_file": "Charger un fichier .json",
         "import_ok": "Importer",
+        "import_body": "Inclure le corps (peau, yeux, bouche...)",
         "code_placeholder": "Code",
         "copy_manually": "Copie ce code.",
         "folder_name": "Nom du tiroir",
@@ -291,7 +292,8 @@
         "empty": "Le code est vide.",
         "format": "Code illisible.",
         "not_outfit": "Ce code n'est pas une tenue.",
-        "invalid_items": "Le code n'a aucun objet valide."
+        "invalid_items": "Le code n'a aucun objet valide.",
+        "body_only": "Cette tenue n'a que des éléments du corps : coche \"Inclure le corps\" pour l'importer."
     },
     "command": {
         "description": "[nom ou numéro] : ouvre Divine Wardrobe",

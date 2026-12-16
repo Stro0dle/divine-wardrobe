@@ -1,4 +1,4 @@
-import { applyItems, markOwnDummy, normalizeItem } from "@/outfits/apply";
+import { applyItems, markOwnDummy, muteScripts, normalizeItem } from "@/outfits/apply";
 import { session } from "@/outfits/session";
 import { findOutfit } from "@/outfits/library";
 import { outfitItems } from "@/storage/store";
@@ -66,10 +66,14 @@ export function borrowIsPlayer(active: boolean): void {
     }
 }
 
-const withoutItems = () => Player.Appearance.filter((item) => !item.Asset.Group.IsItem());
+/** A copy of the player's look: the mannequin must never edit her own items. */
+const ownLook = (): Item[] =>
+    ServerAppearanceBundle(Player.Appearance).flatMap((item) => ServerBundledItemToAppearanceItem(Player.AssetFamily, item) ?? []);
+const withoutItems = () => ownLook().filter((item) => !item.Asset.Group.IsItem());
 
 function createDummy(): Character {
     const dummy = CharacterLoadSimple("DivineWardrobe_Studio");
+    muteScripts(dummy);
     const shape = dummy as Character & Record<string, unknown>;
     dummy.HeightRatio = Player.HeightRatio;
     dummy.HeightModifier = 3;
@@ -99,18 +103,14 @@ function createDummy(): Character {
     return dummy;
 }
 
-/** The outfit being edited, the work in progress, or the player without restraints. */
+/** The chosen outfit, or a new one starting from the player as she is. */
 function startingLook(dummy: Character, outfitName: string | null): void {
-    dummy.Appearance = withoutItems();
+    session.studio.workInProgress = null;
     const outfit = outfitName ? findOutfit(outfitName) : null;
     const items = outfit ? outfitItems(outfit) : null;
-    if (outfit && items) {
-        session.studio.editing = outfit.name;
-        session.studio.workInProgress = null;
-        applyItems(dummy, items.map(normalizeItem), { refresh: "local" });
-        return;
-    }
-    if (session.studio.workInProgress) dummy.Appearance = [...session.studio.workInProgress];
+    session.studio.editing = outfit && items ? outfit.name : null;
+    dummy.Appearance = outfit && items ? withoutItems() : ownLook();
+    if (outfit && items) applyItems(dummy, items.map(normalizeItem), { refresh: "local" });
 }
 
 export function startStudio(outfitName: string | null): void {

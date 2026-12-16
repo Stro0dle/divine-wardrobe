@@ -259,6 +259,7 @@
         "paste_or_file": "Paste an outfit code or its JSON, or load a .json file.",
         "import_file": "Load a .json file",
         "import_ok": "Import",
+        "import_body": "Include body (skin, eyes, mouth...)",
         "code_placeholder": "Code",
         "copy_manually": "Copy this code.",
         "folder_name": "Drawer name",
@@ -291,7 +292,8 @@
         "empty": "The code is empty.",
         "format": "Unreadable code.",
         "not_outfit": "This code isn't an outfit.",
-        "invalid_items": "The code has no valid items."
+        "invalid_items": "The code has no valid items.",
+        "body_only": "This outfit only has body items: tick \"Include body\" to import it."
     },
     "command": {
         "description": "[name or number]: opens Divine Wardrobe",

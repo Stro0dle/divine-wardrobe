@@ -98,7 +98,9 @@ describe("Studio mannequin", () => {
             Player: player,
             CharacterAppearanceForceUpCharacter: -1,
             CharacterLoadSimple: (name: string) => ({ Name: name, AccountName: name, Appearance: [], IsPlayer: () => false }),
-            CharacterLoadCanvas: () => undefined
+            CharacterLoadCanvas: () => undefined,
+            ServerAppearanceBundle: (appearance: Item[]) => appearance.map((item) => ({ ...item })),
+            ServerBundledItemToAppearanceItem: (_family: unknown, item: Item) => item
         });
     });
 
@@ -106,6 +108,22 @@ describe("Studio mannequin", () => {
         startStudio(null);
         const capabilities = (studio.dummy as unknown as { BCECapabilities?: string[] }).BCECapabilities;
         expect(capabilities).toContain("layeringHide");
+        stopStudio();
+    });
+
+    it("with no outfit, starts from a copy of the player as she is", () => {
+        startStudio(null);
+        const dummy = studio.dummy!;
+        expect(dummy.Appearance.map((item) => item.Asset.Name)).toEqual(["Body"]);
+        expect(dummy.Appearance[0]).not.toBe(Player.Appearance[0]);
+        stopStudio();
+    });
+
+    it("runs no item scripts, so vibrators on it never post to the room", () => {
+        startStudio(null);
+        const dummy = studio.dummy!;
+        dummy.RunScripts = true;
+        expect(dummy.RunScripts).toBe(false);
         stopStudio();
     });
 });
