@@ -99,8 +99,8 @@ describe("Studio mannequin", () => {
             CharacterAppearanceForceUpCharacter: -1,
             CharacterLoadSimple: (name: string) => ({ Name: name, AccountName: name, Appearance: [], IsPlayer: () => false }),
             CharacterLoadCanvas: () => undefined,
-            ServerAppearanceBundle: (appearance: Item[]) => appearance.map((item) => ({ ...item })),
-            ServerBundledItemToAppearanceItem: (_family: unknown, item: Item) => item
+            CharacterLoadEffect: () => undefined,
+            PoseRefresh: () => undefined
         });
     });
 

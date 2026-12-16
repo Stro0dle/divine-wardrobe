@@ -1,4 +1,4 @@
-import { applyItems, markMannequin, markOwnDummy, normalizeItem } from "@/outfits/apply";
+import { applyItems, markMannequin, markOwnDummy, normalizeItem, refreshPreview } from "@/outfits/apply";
 import { session } from "@/outfits/session";
 import { findOutfit } from "@/outfits/library";
 import { outfitItems } from "@/storage/store";
@@ -66,9 +66,14 @@ export function borrowIsPlayer(active: boolean): void {
     }
 }
 
-/** A copy of the player's look: the mannequin must never edit her own items. */
+/** A copy of the player's look, every item kept: the mannequin must never edit her own items. */
 const ownLook = (): Item[] =>
-    ServerAppearanceBundle(Player.Appearance).flatMap((item) => ServerBundledItemToAppearanceItem(Player.AssetFamily, item) ?? []);
+    Player.Appearance.map((item) => ({
+        ...item,
+        Color: structuredClone(item.Color),
+        Property: structuredClone(item.Property),
+        Craft: structuredClone(item.Craft)
+    }));
 const withoutItems = () => ownLook().filter((item) => !item.Asset.Group.IsItem());
 
 function createDummy(): Character {
@@ -127,7 +132,8 @@ export function startStudio(outfitName: string | null): void {
         logger.error("Studio: could not load the outfit", error);
         dummy.Appearance = withoutItems();
     }
-    CharacterLoadCanvas(dummy);
+    // Poses too: drawing alone left a kneeling player standing.
+    refreshPreview(dummy);
 }
 
 export function stopStudio(): void {
