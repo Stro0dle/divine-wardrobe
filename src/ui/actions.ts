@@ -25,10 +25,9 @@ export function guarded<T>(change: () => T): T | null {
 
 export const folderLabel = (folder: string) => (folder === MAIN_FOLDER ? mainFolderName() ?? t("folders.main") : folder);
 
-/** Why `name` cannot go on another drawer: a drawer has it, or the default drawer shows it. */
 export const drawerNameTaken = (name: string): string | null => (folderExists(name) || name === folderLabel(MAIN_FOLDER) ? t("names.folder_exists") : null);
 
-/** Asks until the name is valid or the player cancels. `taken` returns why a valid name is refused. */
+/** `taken` returns why an otherwise valid name is refused. */
 export async function askName(message: string, kind: NameKind, options: { value?: string; taken?: (name: string) => string | null; allowReserved?: boolean } = {}): Promise<string | null> {
     let prompt = message;
     let value = options.value ?? "";
@@ -97,7 +96,6 @@ function importedItems(items: OutfitItem[]): OutfitItem[] {
     return captureItems(temp);
 }
 
-/** Saves the outfit in `code` (code or JSON) under a name the player picks. */
 async function importText(code: string, suggested?: string): Promise<string | null> {
     const decoded = decodeCode(code);
     if ("error" in decoded) {
@@ -110,7 +108,6 @@ async function importText(code: string, suggested?: string): Promise<string | nu
 
 type ImportSource = { text: string } | { file: File };
 
-/** Paste box for a code or JSON, with a button that loads a .json file instead. */
 function importDialog(): Promise<ImportSource | null> {
     return new Promise((resolve) => {
         const label = document.createElement("p");
@@ -143,7 +140,6 @@ async function importFile(file: File): Promise<boolean> {
     return (await importText(text, suggested)) !== null;
 }
 
-/** One entry for codes, pasted JSON and .json files. */
 export async function importOutfit(): Promise<boolean> {
     const source = await importDialog();
     if (!source) return false;
@@ -179,7 +175,6 @@ export function copyText(text: string, success: string): void {
         .catch(() => void promptDialog(t("dialogs.copy_manually"), { value: text, multiline: true }));
 }
 
-/** The outfit's code, with the padlock choice applied. */
 export function outfitShareCode(outfit: Outfit): string {
     if (padlockSession.choice === "keep") return outfitCode(outfit);
     return encodeItems(withPadlockChoice((outfitItems(outfit) ?? []).map(normalizeItem), padlockSession.choice));

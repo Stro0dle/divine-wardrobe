@@ -27,7 +27,6 @@ export const folders = () => store().folders;
 export const subfolders = () => store().folders.filter((folder) => folder !== MAIN_FOLDER).sort((a, b) => a.localeCompare(b));
 export const freeSlots = () => LIMITS.outfits - store().outfits.length;
 
-/** Where `name` is already used: in `folder`, or in other folders. */
 export function nameConflict(name: string, folder: string): { here: boolean; elsewhere: string[] } {
     const same = store().outfits.filter((outfit) => outfit.name === name);
     return {
@@ -36,7 +35,6 @@ export function nameConflict(name: string, folder: string): { here: boolean; els
     };
 }
 
-/** Replaces an outfit of the same name in `folder`, or adds one at the end. */
 export function saveOutfit(name: string, folder: string, items: OutfitItem[]): "added" | "replaced" {
     return commit((wardrobe) => {
         const outfit: Outfit = { name, folder, data: encodeItems(items) };
@@ -92,7 +90,6 @@ export function moveOutfits(names: readonly string[], folder: string): MoveResul
     return result;
 }
 
-/** Swaps an outfit with its neighbour in the same folder. */
 export function moveWithinFolder(name: string, direction: -1 | 1): void {
     commit((wardrobe) => {
         const index = wardrobe.outfits.findIndex((outfit) => outfit.name === name);
@@ -132,7 +129,7 @@ export function mainFolderName(): string | null {
     return typeof name === "string" && name.trim() ? name : null;
 }
 
-/** Renames the default drawer for display only: its outfits stay in `MAIN_FOLDER` (BCOM and backups rely on it). Null goes back to the default name. */
+/** Display only: its outfits stay in `MAIN_FOLDER`, which BCOM and backups rely on. */
 export function setMainFolderName(name: string | null): void {
     commit((wardrobe) => {
         if (name) wardrobe.settings.mainFolderName = name;
@@ -149,7 +146,6 @@ export function renameFolder(from: string, to: string): void {
     renameFolderInSession(from, to);
 }
 
-/** Only empty folders can go. */
 export function deleteFolder(name: string): boolean {
     if (name === MAIN_FOLDER || outfitsIn(name).length > 0) return false;
     commit((wardrobe) => {

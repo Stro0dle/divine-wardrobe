@@ -4,7 +4,6 @@ import { padlockSession } from "./padlocks";
 /** Kept while the page stays open, across openings of the wardrobe. */
 export const session = {
     folder: MAIN_FOLDER,
-    /** Folders opened in the wardrobe, latest first. */
     recentFolders: [] as string[],
     /** Outfit shown, options and Studio target. */
     focused: null as string | null,
@@ -20,7 +19,6 @@ export const session = {
     }
 };
 
-/** Shows `folder` in the wardrobe and puts it first among the recent ones. */
 export function openFolder(folder: string): void {
     session.folder = folder;
     session.recentFolders = [folder, ...session.recentFolders.filter((existing) => existing !== folder)].slice(0, 20);
@@ -76,7 +74,6 @@ export function copyChoiceCount(name: string): number {
     return (session.toggles.get(name)?.size ?? 0) + skips;
 }
 
-/** Drops the outfit's choices once used. */
 export function clearChoices(name: string): void {
     session.toggles.delete(name);
     session.lockSkips.delete(name);

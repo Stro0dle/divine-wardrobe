@@ -8,10 +8,7 @@ const BASE_PADLOCKS = [
     "HighSecurityPadlock", "CombinationPadlock", "SafewordPadlock", "PasswordPadlock", "TimerPasswordPadlock"
 ];
 
-/**
- * Divine Padlock (a separate mod): picked by its own lock asset, worn as a BC base lock marked `UltimatePadlock`.
- * Its settings (keyholders, timer...) live in that mod, not on the item.
- */
+/** Divine Padlock (separate mod): worn as a BC base lock marked `UltimatePadlock`; its settings live in that mod, not on the item. */
 export const DIVINE_PADLOCK = "UltimatePadlock";
 const DIVINE_MARKER = "UltimatePadlock";
 const DIVINE_BASE_LOCKS = new Set(["ExclusivePadlock", "LoversPadlock", "OwnerPadlock", "MistressPadlock"]);
@@ -97,7 +94,6 @@ const isLockAllowed = (target: Character, lock: string) => {
     return permission?.Permission !== "Block" && permission?.Permission !== "Limited";
 };
 
-/** Choices offered for `target`: base locks it accepts, plus lover and owner locks when allowed. */
 export function padlockChoices(target: Character): PadlockChoice[] {
     const locks = [...BASE_PADLOCKS];
     if (DialogCanUseLoverLockOn(target)) locks.push("LoversPadlock", "LoversTimerPadlock");
@@ -106,7 +102,6 @@ export function padlockChoices(target: Character): PadlockChoice[] {
     return ["keep", "none", ...divine, ...locks.filter((lock) => isLockAllowed(target, lock))];
 }
 
-/** Lock settings of `lock` from the session configuration, ready to merge into item properties. */
 export function lockSettings(lock: string): ItemProperties {
     const settings: Record<string, unknown> = {};
     for (const setting of settingsOf(lock)) {
@@ -158,7 +153,6 @@ export function withPadlock(property: ItemProperties | undefined, choice: Padloc
     };
 }
 
-/** Locks a worn item with BC's InventoryLock, then writes the session settings. */
 export function lockWornItem(target: Character, item: Item, lock: string): void {
     if (!InventoryDoesItemAllowLock(item)) return;
     InventoryLock(target, item, lock as AssetLockType, Player, false);

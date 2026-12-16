@@ -22,11 +22,9 @@ export interface ModalOptions {
     buttons: ModalButton[]
     /** Cross in the corner; counts as a dismissal. */
     closeButton?: boolean
-    /** Buttons share the full width. */
     wideButtons?: boolean
     /** Backdrop click / Escape closes it. Default true. */
     dismissible?: boolean
-    /** Extra class on the overlay, to place or tint it. */
     className?: string
     /** Closed without a button (backdrop, Escape, replaced by another modal). */
     onDismiss?: () => void

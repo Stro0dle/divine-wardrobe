@@ -6,7 +6,7 @@ export interface DialogTexts {
     title?: string
     ok?: string
     cancel?: string
-    /** The confirming button is red: the action destroys something. */
+    /** Red confirm button, for destructive actions. */
     danger?: boolean
 }
 
@@ -75,7 +75,6 @@ export interface Choice<T> {
     danger?: boolean
 }
 
-/** Resolves the chosen value, or `null` when dismissed. */
 export function choiceDialog<T>(message: string, choices: Choice<T>[], title = uiTexts.confirm()): Promise<T | null> {
     return new Promise((resolve) => {
         showModal({

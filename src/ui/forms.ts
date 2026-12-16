@@ -1,4 +1,3 @@
-/** Plain form controls for modals, styled like the screens' rows. */
 import { el } from "@/sdk/ui/screen";
 
 export function field(label: string, ...controls: Node[]): HTMLElement {

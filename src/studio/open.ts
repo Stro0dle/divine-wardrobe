@@ -9,7 +9,6 @@ let requested: string | null = null;
 
 const inStudio = () => (CurrentScreen as string) === STUDIO_SCREEN && studio.dummy !== null;
 
-/** Opens the Studio on `outfit`, or on the work in progress. */
 export function openStudio(outfit: string | null): void {
     requested = outfit;
     void CommonSetScreen("Character", STUDIO_SCREEN as ModuleScreens["Character"]);

@@ -38,7 +38,7 @@ const isVanilla = (asset: Asset) => {
     return vanilla.has(`${asset.Group.Name}/${asset.Name}`);
 };
 
-/** Mod assets (echo-clothing-ext, SCE...) are never in the inventory: as their library does, free ones or copies of owned ones count. */
+/** Mod assets (echo-clothing-ext, SCE...) are never in the inventory: free ones or copies of owned ones count, as in their library. */
 const isOwned = (asset: Asset) =>
     InventoryAvailable(Player, asset.Name, asset.Group.Name) ||
     (!isVanilla(asset) && (asset.Value >= 0 || InventoryAvailable(Player, asset.Name, asset.DynamicGroupName)));

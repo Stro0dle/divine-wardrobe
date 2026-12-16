@@ -21,7 +21,6 @@ interface Slot {
     extra: boolean
     /** Why nothing can change here, if so. "missing": a clothing add-on's slot, that add-on not loaded. */
     fixed: "locked" | "untouched" | "missing" | null
-    /** The add-on a missing slot needs. */
     mod?: string
 }
 
@@ -45,14 +44,20 @@ function canonical(value: unknown): unknown {
 
 function normalizedColor(color: unknown): unknown {
     if (color == null || color === "" || String(color).toLowerCase() === "default") return "Default";
-    return Array.isArray(color) ? color.map((part) => (part == null || part === "" ? "Default" : part)) : color;
+    if (!Array.isArray(color)) return color;
+    const parts = color.map((part) => normalizedColor(part));
+    // BC bundles an array of identical colors as that single color.
+    if (parts.length === 0) return "Default";
+    return parts.every((part) => part === parts[0]) ? parts[0] : parts;
 }
+
+const propertyOf = (property: unknown) => (property && typeof property === "object" && Object.keys(canonical(property) as object).length ? property : null);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
 function identical(saved: OutfitItem | undefined, worn: Item | undefined): boolean {
     if (!saved || !worn || saved.Name !== worn.Asset.Name) return false;
-    return same(normalizedColor(saved.Color), normalizedColor(worn.Color)) && same(saved.Property ?? null, worn.Property ?? null) && sameCraft(saved.Craft, worn.Craft);
+    return same(normalizedColor(saved.Color), normalizedColor(worn.Color)) && same(propertyOf(saved.Property), propertyOf(worn.Property)) && sameCraft(saved.Craft, worn.Craft);
 }
 
 const itemLabel = (item: OutfitItem, family: IAssetFamily) =>
@@ -128,7 +133,6 @@ function slotsOf(target: Character, items: OutfitItem[]): Slot[] {
 }
 
 interface Choices {
-    /** The outfit's item (or emptiness) reaches this slot. */
     taken: (slot: Slot) => boolean
     setTaken: (slot: Slot, take: boolean) => void
     lockTaken: (lock: string) => boolean
@@ -139,12 +143,9 @@ interface Choices {
 
 interface Category {
     title: string
-    /** Rows of the "one by one" view. */
     rows: () => HTMLElement[]
-    /** How many can be chosen, and how many are taken. */
     count: () => { editable: number; taken: number }
     setAll: (take: boolean) => void
-    /** Why the category is off, when it is. */
     off: () => string | null
 }
 

@@ -7,7 +7,6 @@ type ScreenFunction = () => void;
 
 const globalFunction = (name: string) => (window as unknown as Record<string, unknown>)[name] as ScreenFunction | undefined;
 
-/** The lock's name while editing its settings. */
 function lockName(): string | null {
     if (DialogFocusItem?.Asset) return DialogFocusItem.Asset.Name;
     return studio.extendedItem?.Property?.LockedBy ?? null;

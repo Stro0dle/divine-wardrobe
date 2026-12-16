@@ -35,11 +35,7 @@ function previewCharacter(): Character {
     return character;
 }
 
-/**
- * Arousal settings for the mirror: the player's, meter off.
- * The mirror is drawn as the player, so an outfit with an "Edged" vibrator or belt makes BC and
- * meter mods (WCE, ECHS...) read her arousal zones; a simple character has none and the game crashed.
- */
+/** Player's arousal settings, meter off: drawn as the player, "Edged" items make BC and meter mods (WCE, ECHS...) read arousal zones, which crashed on a simple character. */
 export function mirrorArousal(source: Partial<ArousalSettingsType> | undefined): ArousalSettingsType {
     const settings = structuredClone(source ?? {});
     return {
@@ -67,9 +63,16 @@ function copyLook(preview: Character, target: Character): void {
     if (isOwnCharacter(target)) markOwnDummy(preview);
 }
 
-/** What is worn (item by item) and what is chosen. */
+function itemKey(item: Item): string {
+    try {
+        return JSON.stringify([item.Asset.Group?.Name, item.Asset.Name, item.Color, item.Difficulty, item.Property]);
+    } catch {
+        return item.Asset.Name;
+    }
+}
+
 const lookKey = (target: Character, outfit: Outfit | null) =>
-    `${target.Appearance.map((item) => item.Asset.Name).join(",")}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}|${outfit ? [...lockSkipsOf(outfit)].join(",") : ""}|${outfit ? [...takeOffOf(outfit)].join(",") : ""}`;
+    `${target.Appearance.map(itemKey).join(",")}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}|${outfit ? [...lockSkipsOf(outfit)].join(",") : ""}|${outfit ? [...takeOffOf(outfit)].join(",") : ""}`;
 
 /** `target` wearing `outfit` (its slot choices included), or as is when `outfit` is null. Rebuilt only when something changed. */
 export function previewOf(target: Character, outfit: Outfit | null): Character {

@@ -1,16 +1,10 @@
 import type { Section } from "./apply";
 
-/**
- * The extra slots of clothing add-ons: echo-clothing-ext (its 复制身体区域.js and 身体区域.js) and SCE (its SLOTS list).
- * Copies take the flags of the BC slot they copy; the others carry their section here,
- * so an outfit holding them still sorts them when that add-on is not loaded.
- */
+/** Slots of echo-clothing-ext (复制身体区域.js, 身体区域.js) and SCE (SLOTS), so outfits still sort them when the add-on is not loaded. */
 export interface ModSlot {
-    /** The add-on that adds it. */
     mod: string
     /** Its name in that add-on, shown when it is not loaded. Copies without one: the copied slot's name, then " 2". */
     label?: string
-    /** The slot it copies. */
     source?: string
     section?: Section
 }
@@ -60,7 +54,7 @@ const ECHO_SLOTS: Record<string, ModSlot> = {
     "长袖子_Luzi": echoOwn("clothing", "Long Sleeves")
 };
 
-/** SCE names each slot after the group it copies; it calls it that group's name, then " 2". */
+/** SCE labels each slot as the copied group's name, then " 2". */
 const SCE_SOURCES = [
     "Cloth", "ClothOuter", "ClothLower", "ClothAccessory", "Suit", "SuitLower", "Bra", "Panties",
     "Socks", "Shoes", "Gloves", "Hat", "Necklace", "BodyMarkings"

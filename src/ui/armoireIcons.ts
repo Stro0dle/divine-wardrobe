@@ -49,7 +49,6 @@ export function armoireIcon(name: ArmoireIcon, filled = false): SVGElement {
     return svg;
 }
 
-/** The brass hanger hook above each outfit. */
 export function hangerHook(): SVGElement {
     const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 92 40");

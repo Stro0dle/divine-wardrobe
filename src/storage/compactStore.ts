@@ -1,7 +1,6 @@
 /**
- * Compact outfit store. Each distinct item and craft is stored once; an outfit becomes a list of item indices.
- * Lists are cut into segments compressed with LZString.compressToUTF16. Reading back gives the exact original JSON.
- * Pure module: no DOM, no localStorage.
+ * Each distinct item and craft is stored once; an outfit is a list of item indices, in LZString UTF16 segments.
+ * Reading back must give the exact original JSON. Pure module: no DOM, no localStorage.
  */
 
 export type StoredItem = { [key: string]: unknown };
@@ -252,10 +251,7 @@ function indexPool(pool: (string | null)[]): Map<string, number> {
     return index;
 }
 
-/**
- * Store JSON to the value to write. `previous` keeps indices stable.
- * Throws without producing anything when the read-back would differ.
- */
+/** `previous` keeps indices stable. Throws, producing nothing, when the read-back would differ. */
 export function pack(legacyJson: string, previous?: PoolState | null): { packed: string; json: string; state: PoolState; stats: PackStats } {
     const legacy = JSON.parse(legacyJson) as LegacyStore;
     if (!isPlainObject(legacy) || !Array.isArray(legacy.outfits)) throw new Error("Invalid outfit store, write cancelled");

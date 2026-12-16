@@ -18,7 +18,6 @@ export function padlockName(lock: string): string {
 
 interface Part {
     nodes: Node[]
-    /** Error text, or null when valid. */
     check: () => string | null
     commit: () => void
 }

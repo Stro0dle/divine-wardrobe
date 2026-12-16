@@ -1,8 +1,4 @@
-/**
- * The wardrobe's look: a wooden armoire with brass and parchment. Scoped to `.dw-armoire`, so the Studio,
- * dialogs and toasts keep the shared theme. Sizes come from a 2000 × 1000 board where 1em = 22 canvas px:
- * each length is board px / 22, or / the element's own font size once it sets one.
- */
+/** Scoped to `.dw-armoire` so the Studio, dialogs and toasts keep the shared theme. Lengths: 2000 × 1000 board px / 22 (1em = 22 canvas px), or / the element's own font size once it sets one. */
 
 const STYLE_ID = "dw-armoire-styles";
 

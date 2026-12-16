@@ -91,6 +91,8 @@ function createDummy(): Character {
     shape.Difficulty = Player.Difficulty ?? {};
     shape.Game = Player.Game ?? {};
     dummy.ArousalSettings = structuredClone(Player.ArousalSettings);
+    // Enables WCE's "Hide" tab in the layering screen (WCE only shows it for characters announcing this).
+    shape.BCECapabilities = ["layeringHide"];
     markOwnDummy(dummy);
     // Poses must not move the mannequin (BC keeps its MemberNumber-less NPCs upright the same way).
     CharacterAppearanceForceUpCharacter = dummy.MemberNumber as number;
@@ -150,7 +152,6 @@ export function resetToBlank(): void {
 
 let changed: () => void = () => undefined;
 
-/** The screen rebuilds its grid and tools here. */
 export function onStudioChange(listener: () => void): void {
     changed = listener;
 }

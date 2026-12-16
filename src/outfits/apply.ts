@@ -31,10 +31,10 @@ export const groupOf = (name: string): AssetGroup | undefined => AssetGroup.find
 
 export function sectionOf(name: string): Section {
     const group = groupOf(name);
-    // A clothing add-on's slot, that add-on not loaded: its table says where it goes.
+    // Add-on slot with the add-on not loaded: its table gives the section.
     if (!group) return modSection(name, sectionOf) ?? (isHairGroup(name) ? "hair" : "body");
     if (group.Category === "Item") return COLLAR.has(name) ? "collar" : PIERCINGS.has(name) ? "piercings" : "restraints";
-    // Before Clothing: BC flags its cosplay groups (wings, tails...) as clothing too.
+    // Checked before Clothing: BC also flags cosplay groups (wings, tails...) as clothing.
     if (group?.BodyCosplay) return "cosplay";
     if (group?.Clothing) return "clothing";
     return isHairGroup(name) ? "hair" : "body";
@@ -45,13 +45,9 @@ const isClothing = (group: AssetGroup | undefined) => isAppearance(group) && !!g
 const isBody = (name: string, group: AssetGroup | undefined) =>
     isAppearance(group) && !group?.Clothing && !group?.BodyCosplay && !isHairGroup(name);
 
-/** Someone else who refuses changes to her cosplay items (BC's own rule). */
 export const blocksCosplay = (target: Character) => !isOwnCharacter(target) && target.OnlineSharedSettings?.BlockBodyCosplay === true;
 
-/**
- * Which slots take the outfit's item. Body slots are opt-in (in `toggled` = apply), the others opt-out (in `toggled` = keep mine).
- * On someone else, only clothing and restraints apply, and cosplay items not when she blocks them.
- */
+/** Body slots are opt-in (in `toggled` = apply), others opt-out (in `toggled` = keep mine). On others, only clothing and restraints. */
 export function shouldApplyGroup(own: boolean, toggled: ReadonlySet<string>, hairOnly: boolean, noCosplay = false): (name: string) => boolean {
     return (name) => {
         if (!name || (hairOnly && !isMainHair(name))) return false;
@@ -92,10 +88,7 @@ export function normalizeItem(raw: Record<string, unknown>): OutfitItem {
 /** `Property` is the pre-`Effects` field: BC converts it while validating. */
 const PARTIAL_CRAFT_KEYS = ["Name", "MemberName", "MemberNumber", "Description", "Effects", "Private", "Property"] as const;
 
-/**
- * The craft as a worn item carries it. A full craft would make BC re-apply its presets
- * (type, colors, lock, layering) over the saved state.
- */
+/** Partial craft only: a full one makes BC re-apply its presets (type, colors, lock, layering) over the saved state. */
 export function partialCraft(craft: Partial<CraftingItem>, crafter: { name: string; number: number }): CraftingPartialItem {
     const picked: Record<string, unknown> = {};
     for (const key of PARTIAL_CRAFT_KEYS) if (craft[key] != null) picked[key] = craft[key];
@@ -115,7 +108,7 @@ function presetCraft(craft: Partial<CraftingItem>, crafter: { name: string; numb
     return { Color: "Default", Lock: "", ItemProperty: null, TypeRecord: null, ...craft, ...partialCraft(craft, crafter), Partial: false } as CraftingItem;
 }
 
-/** Same craft for the player: what BC keeps of it on a worn item. */
+/** Compares only what BC keeps of a craft on a worn item. */
 export function sameCraft(a: CraftingPartialItem | null | undefined, b: CraftingPartialItem | null | undefined): boolean {
     if (!a || !b) return !a && !b;
     const key = (craft: CraftingPartialItem) => JSON.stringify([craft.Name ?? "", craft.Description ?? "", craft.MemberNumber ?? null, craft.Private ?? false]);
@@ -134,7 +127,6 @@ const RESTORED_LOCK_KEYS = [
     "LockMemberNumber", "Password", "Hint", "LockSet", "CombinationNumber", "RemoveTimer", "ShowTimer", "EnableRandomInput", "RemoveItem", "MemberNumberListKeys"
 ] as const;
 
-/** Puts back the saved lock when the craft did not already add one. */
 function restoreSavedLock(target: Character, worn: Item, saved: ItemProperties): void {
     const lock = saved.LockedBy;
     if (!lock || worn.Property?.LockedBy) return;
@@ -178,10 +170,7 @@ function setSavedOptions(target: Character, worn: Item, saved: ItemProperties): 
     return Object.entries(record).every(([key, value]) => current[key] === value);
 }
 
-/**
- * Sets the saved options, then copies the saved values. When BC derived the options' effects, they win:
- * outfits saved by older versions can hold the default option's effects. The lock comes after.
- */
+/** Effects BC derived from the options win: older saves can hold the default option's effects. The lock is set after. */
 export function restoreProperties(target: Character, worn: Item, saved: ItemProperties | undefined): void {
     if (!saved) return;
     const derived = setSavedOptions(target, worn, saved);
@@ -208,10 +197,7 @@ export interface ApplyOptions {
     refresh?: "push" | "local" | "preview"
 }
 
-/**
- * The slots emptied before dressing: those the outfit fills, the clothing it leaves empty, and the worn slots in `takeOff`
- * it has nothing for. Other restraints only change where the outfit has one. Locks are checked by the caller.
- */
+/** Clothing the outfit leaves empty is emptied too; other restraints only change where it has one. Locks are checked by the caller. */
 export function groupsToEmpty(worn: readonly Item[], items: readonly OutfitItem[], shouldApply: (group: string) => boolean, takeOff?: ReadonlySet<string>): Set<string> {
     const replaced = new Set(items.filter((item) => item?.Group && shouldApply(item.Group)).map((item) => item.Group));
     const inOutfit = new Set(items.map((item) => item?.Group));
@@ -226,7 +212,7 @@ export function groupsToEmpty(worn: readonly Item[], items: readonly OutfitItem[
     return replaced;
 }
 
-/** Dresses `target` in the slots {@link groupsToEmpty} gives. Locked slots never change. */
+/** Locked slots never change. */
 export function applyItems(target: Character, items: OutfitItem[], options: ApplyOptions = {}): void {
     const shouldApply = options.shouldApply ?? (() => true);
     const padlock = options.padlock ?? "keep";
@@ -256,7 +242,7 @@ export function applyItems(target: Character, items: OutfitItem[], options: Appl
     refresh(target, options.refresh ?? "local");
 }
 
-/** Effects, poses, then the canvas: restraint layers depend on the poses. No hooks, nothing sent. */
+/** Poses before the canvas: restraint layers depend on them. No hooks, nothing sent. */
 export function refreshPreview(target: Character): void {
     CharacterLoadEffect(target);
     PoseRefresh(target);
@@ -271,15 +257,12 @@ function refresh(target: Character, mode: NonNullable<ApplyOptions["refresh"]>):
 
 const savedCategories = (item: Item) => item.Asset?.Group?.Category === "Appearance" || item.Asset?.Group?.Category === "Item";
 
-/** What saving `target` stores: all she wears, her hair and body included, whoever she is, so the outfit can give her whole look. */
+/** Hair and body included, whoever the target is, so the outfit can give her whole look. */
 export function captureItems(target: Character): OutfitItem[] {
     return target.Appearance.filter(savedCategories).map(serializeItem).filter((item): item is OutfitItem => item !== null);
 }
 
-/**
- * What wearing `source` with these slot choices would leave on `target`: the outfit's item where it applies, the worn one elsewhere.
- * Only slots the outfit covers or the player ticked are kept.
- */
+/** The outfit's item where it applies, the worn one elsewhere; only slots the outfit covers or the player ticked. */
 export function filteredItems(target: Character, source: OutfitItem[], toggled: ReadonlySet<string>, hairOnly: boolean, skipLocks?: ReadonlySet<string>): OutfitItem[] {
     const shouldApply = shouldApplyGroup(isOwnCharacter(target), toggled, hairOnly, blocksCosplay(target));
     const fromOutfit = new Map(source.filter((item) => item?.Group && item.Name).map((item) => [item.Group, item]));
@@ -297,14 +280,12 @@ function withoutLocks(item: OutfitItem | null, skipLocks: ReadonlySet<string> | 
     return { ...item, Property: Object.keys(property).length ? property : undefined };
 }
 
-/** The lock types the outfit's items carry, in a stable order. */
 export function lockTypesOf(items: readonly OutfitItem[]): string[] {
     return [...new Set(items.map((item) => savedLockName(item?.Property)).filter((lock): lock is string => typeof lock === "string" && !!lock))].sort();
 }
 
 const canLock = (item: OutfitItem) => !!AssetGet(Player.AssetFamily, item.Group as AssetGroupName, item.Name)?.AllowLock;
 
-/** Items with the padlock choice applied, for codes. */
 export function withPadlockChoice(items: OutfitItem[], padlock: PadlockChoice): OutfitItem[] {
     if (padlock === "keep") return items;
     return items.map((item) => ({ ...item, Property: withPadlock(item.Property, padlock, canLock(item)) }));

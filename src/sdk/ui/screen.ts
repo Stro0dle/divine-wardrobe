@@ -1,224 +1,22 @@
-/**
- * DOM screens over BC's canvas. The shell's font size follows the canvas, so `em` layouts scale.
- * Everything a screen creates is recorded in a scope and released on unload (one scope per nav page).
- */
+/** DOM screens over BC's canvas; everything a screen creates lives in a scope released on unload (one per nav page). */
 import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { icon } from "./icons";
 import { logger } from "@/sdk/log";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, computeBox, sizeUnit, type Anchor, type Placement } from "./layout";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, computeBox, sizeUnit, type Anchor } from "./layout";
 import { ensureStyles } from "./styles";
 import { uiTexts } from "./texts";
+import { attachTooltip, el } from "./dom";
+import { paintBackdrop } from "./backdrop";
+import { buildButton, buildInput, buildRow, buildSection, buildSegmented, buildSelect, buildText, buildToggle } from "./controls";
+import type { Box, ButtonOptions, InputOptions, NavHandle, NavItem, NavOptions, RowOptions, SectionOptions, SegmentedOptions, SelectOptions, TextOptions, ToggleOptions, Tooltip } from "./options";
+import { Scope, type Placed } from "./scope";
+import { currentScreen, openScreen, switchTo } from "./stack";
+import { tileInk } from "./tint";
 
-let current: Screen | null = null;
-
-export function currentScreen(): Screen | null {
-    return current;
-}
-
-function switchTo(next: Screen | null): void {
-    const previous = current;
-    current = next;
-    if (previous) {
-        try {
-            previous.unload();
-        } catch (error) {
-            logger.error("Failed to unload screen", previous, error);
-        }
-    }
-    if (next) {
-        try {
-            next.load();
-        } catch (error) {
-            logger.error("Failed to load screen", next, error);
-        }
-    }
-}
-
-/** Opens a screen; leaving it with {@link Screen.exit} returns to the current one. */
-export function openScreen(screen: Screen | null): void {
-    if (screen) screen.returnTo = current;
-    switchTo(screen);
-}
-
-/** Closes every screen without running exit handlers. */
-export function closeScreens(): void {
-    switchTo(null);
-}
-
-interface Placed {
-    element: HTMLElement
-    placement: Placement
-    positioned: boolean
-}
-
-class Scope {
-    public readonly placed: Placed[] = [];
-    public readonly elements: Element[] = [];
-    public readonly disposers: (() => void)[] = [];
-    public readonly refreshers: (() => void)[] = [];
-
-    public dispose(): void {
-        for (const dispose of this.disposers.splice(0).reverse()) {
-            try {
-                dispose();
-            } catch (error) {
-                logger.error("Screen cleanup failed:", error);
-            }
-        }
-        for (const element of this.elements.splice(0)) element.remove();
-        this.placed.length = 0;
-        this.refreshers.length = 0;
-    }
-}
-
-/** Creates an element; `text` is set as text, never parsed as HTML. */
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
-    const element = document.createElement(tag);
-    if (className) element.className = className;
-    if (text !== undefined) element.textContent = text;
-    return element;
-}
-
-/** A throw yields `fallback`: getters may run before data is ready. */
-function safely<T>(read: () => T, fallback: T): T {
-    try {
-        return read();
-    } catch {
-        return fallback;
-    }
-}
-
-export interface Box extends Placement {
-    /** Flow inside this element instead of pinning on the canvas. */
-    parent?: HTMLElement
-    style?: Partial<CSSStyleDeclaration>
-    className?: string
-}
-
-export interface Tooltip {
-    text: string
-    side?: "left" | "right" | "top" | "bottom"
-}
-
-export interface ButtonOptions extends Box {
-    text?: string
-    icon?: string | SVGElement
-    variant?: "primary" | "secondary" | "ghost" | "danger"
-    tooltip?: Tooltip
-    /** Opens this URL in a new tab instead of calling `onClick`. */
-    href?: string
-    onClick?: () => void
-    disabled?: () => boolean
-}
-
-export interface TextOptions extends Box {
-    text: string
-    tone?: "muted" | "small" | "callout" | "warning" | "danger" | "success"
-    tag?: "p" | "span" | "div"
-    align?: "left" | "center" | "right"
-}
-
-export interface InputOptions extends Box {
-    value?: string
-    placeholder?: string
-    multiline?: boolean
-    type?: string
-    maxLength?: number
-    inputMode?: HTMLInputElement["inputMode"]
-    /** On commit (blur / Enter). */
-    onChange?: (value: string) => void
-    /** On every keystroke. */
-    onInput?: (value: string) => void
-    disabled?: () => boolean
-}
-
-export interface ToggleOptions extends Box {
-    label: string
-    description?: string
-    checked: boolean | (() => boolean)
-    onChange?: (checked: boolean) => void
-    disabled?: () => boolean
-}
-
-export interface SegmentedOptions<T> extends Box {
-    items: readonly { label: string; value: T }[]
-    /** A function is re-read every frame. */
-    value: T | (() => T)
-    onChange?: (value: T) => void
-    /** Re-evaluated every frame. */
-    isDisabled?: (value: T) => boolean
-    vertical?: boolean
-    /** Pop-up menu instead of a button row. */
-    menu?: boolean
-    label?: string
-}
-
-export interface SelectOptions extends Box {
-    options: { value: string; label: string }[]
-    value: string
-    onChange?: (value: string) => void
-}
-
-export interface SectionOptions extends Box {
-    title?: string
-    description?: string
-    /** Nodes right of the heading. */
-    aside?: Node[]
-}
-
-export interface RowOptions extends Box {
-    label: string
-    description?: string
-}
-
-export interface NavItem {
-    label: string
-    icon?: SVGElement
-    /** Icon tile colour; the accent by default. */
-    tint?: string
-    load: (page: HTMLElement) => void
-    run?: () => void
-    unload?: () => void
-}
-
-export interface NavOptions {
-    items: NavItem[]
-    initial?: number
-    /** Called after a page loaded. */
-    onSelect?: (index: number) => void
-    note?: string
-    /** Tabs in the header instead of a sidebar. */
-    tabs?: boolean
-}
-
-export interface NavHandle {
-    /** Append footers here. */
-    column: HTMLElement
-    select(index: number): void
-}
-
-const DISABLED_ATTR = "aria-disabled";
-
-function isDisabledElement(element: Element): boolean {
-    return element.getAttribute(DISABLED_ATTR) === "true";
-}
-
-/** Icon tile colours (Apple system palette, dark). */
-export const TINT = {
-    bronze: "#d1a94f",
-    orange: "#ff9f0a",
-    yellow: "#ffd60a",
-    green: "#30d158",
-    blue: "#0a84ff",
-    purple: "#bf5af2",
-    red: "#ff453a",
-    gray: "#8e8e93"
-} as const;
-
-/** Glyph colour that stays legible on a tile of colour `tint`. */
-function tileInk(tint: string): string {
-    return tint === TINT.yellow ? "#3d3000" : tint === TINT.bronze ? "#2b1d06" : "#fff";
-}
+export { el } from "./dom";
+export { closeScreens, currentScreen, openScreen } from "./stack";
+export { TINT } from "./tint";
+export type { Box, ButtonOptions, InputOptions, NavHandle, NavItem, NavOptions, RowOptions, SectionOptions, SegmentedOptions, SelectOptions, TextOptions, ToggleOptions, Tooltip } from "./options";
 
 /** Size units (1 = 1% of the canvas' smaller side). */
 const SHELL_FONT_SIZE = 2.2;
@@ -282,7 +80,7 @@ export abstract class Screen {
 
     /** Called every frame. */
     public run(): void {
-        if (!this.opaqueShell) Screen.paintBackdrop();
+        if (!this.opaqueShell) paintBackdrop();
         for (const refresh of this.root.refreshers) refresh();
         if (this.pageScope) for (const refresh of this.pageScope.refreshers) refresh();
         this.onRun?.();
@@ -307,10 +105,9 @@ export abstract class Screen {
 
     public exit(): void {
         this.onExit?.();
-        if (current === this) switchTo(this.returnTo);
+        if (currentScreen() === this) switchTo(this.returnTo);
     }
 
-    /** Opens another screen; exiting it comes back here. */
     protected open(screen: Screen): void {
         openScreen(screen);
     }
@@ -333,24 +130,6 @@ export abstract class Screen {
         const scale = this.shellTextScale(canvas);
         this.shellElement.style.fontSize = `${Math.round(SHELL_FONT_SIZE * sizeUnit(canvas) * scale * 100) / 100}px`;
         this.shellElement.classList.toggle("dw-shell--compact", scale !== 1);
-    }
-
-    private static backdrop: { ctx: CanvasRenderingContext2D; fill: CanvasGradient } | null = null;
-
-    /** Painted on BC's canvas under the shell; later canvas draws show on top. The gradient is made once per canvas. */
-    private static paintBackdrop(): void {
-        if (typeof MainCanvas === "undefined" || !MainCanvas) return;
-        const ctx = MainCanvas;
-        if (Screen.backdrop?.ctx !== ctx) {
-            const fill = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-            fill.addColorStop(0, "#ddd0b4");
-            fill.addColorStop(1, "#d1c2a2");
-            Screen.backdrop = { ctx, fill };
-        }
-        ctx.save();
-        ctx.fillStyle = Screen.backdrop.fill;
-        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-        ctx.restore();
     }
 
     private buildShell(): void {
@@ -394,27 +173,12 @@ export abstract class Screen {
         this.scope.disposers.push(() => target.removeEventListener(type, listener));
     }
 
-    /** Runs `dispose` when the current scope is released. */
     protected onDispose(dispose: () => void): void {
         this.scope.disposers.push(dispose);
     }
 
-    /** Runs `refresh` every frame while the current scope lives. */
+    /** Every frame while the current scope lives. */
     protected onRefresh(refresh: () => void): void {
-        this.scope.refreshers.push(refresh);
-    }
-
-    private watchDisabled(element: HTMLElement, disabled: (() => boolean) | undefined, apply?: (disabled: boolean) => void): void {
-        if (!disabled) return;
-        let last: boolean | null = null;
-        const refresh = () => {
-            const value = safely(() => !!disabled(), true);
-            if (value === last) return;
-            last = value;
-            element.setAttribute(DISABLED_ATTR, String(value));
-            apply?.(value);
-        };
-        refresh();
         this.scope.refreshers.push(refresh);
     }
 
@@ -435,183 +199,31 @@ export abstract class Screen {
     }
 
     protected static tooltip(host: HTMLElement, tooltip: Tooltip | undefined): void {
-        if (!tooltip) return;
-        host.append(el("span", `dw-tooltip dw-tooltip--${tooltip.side ?? "left"}`, tooltip.text));
-        host.setAttribute("aria-label", tooltip.text);
+        attachTooltip(host, tooltip);
     }
 
     protected button(options: ButtonOptions): HTMLElement {
-        const element = document.createElement(options.href ? "a" : "button") as HTMLAnchorElement | HTMLButtonElement;
-        element.className = `dw-button dw-button--${options.variant ?? "secondary"}`;
-        if (element instanceof HTMLButtonElement) element.type = "button";
-        else {
-            element.href = options.href!;
-            element.target = "_blank";
-            element.rel = "noopener noreferrer";
-        }
-        if (options.icon) {
-            if (typeof options.icon === "string") {
-                const img = el("img");
-                img.src = options.icon;
-                img.alt = "";
-                element.append(img);
-            } else {
-                element.append(options.icon);
-            }
-            if (!options.text) element.classList.add("dw-button--icon");
-        }
-        if (options.text) element.append(el("span", "dw-button__label", options.text));
-        Screen.tooltip(element, options.tooltip);
-        element.addEventListener("click", (event) => {
-            if (isDisabledElement(element)) {
-                event.preventDefault();
-                return;
-            }
-            if (!options.href) options.onClick?.();
-        });
-        this.watchDisabled(element, options.disabled);
-        return this.mount(element, options);
+        return this.mount(buildButton(this.scope, options), options);
     }
 
     protected text(options: TextOptions): HTMLElement {
-        const element = el(options.tag ?? "p", `dw-text${options.tone ? ` dw-text--${options.tone}` : ""}`, options.text);
-        if (options.align) element.style.textAlign = options.align;
-        return this.mount(element, options);
+        return this.mount(buildText(options), options);
     }
 
     protected input(options: InputOptions): HTMLInputElement | HTMLTextAreaElement {
-        const element = options.multiline ? el("textarea", "dw-input") : el("input", "dw-input");
-        if (element instanceof HTMLInputElement) {
-            element.type = options.type ?? "text";
-            if (options.inputMode) element.inputMode = options.inputMode;
-        }
-        element.value = options.value ?? "";
-        if (options.placeholder) element.placeholder = options.placeholder;
-        if (options.maxLength !== undefined) element.maxLength = options.maxLength;
-        element.spellcheck = false;
-        if (options.onInput) element.addEventListener("input", () => options.onInput!(element.value));
-        if (options.onChange) element.addEventListener("change", () => options.onChange!(element.value));
-        this.watchDisabled(element, options.disabled, (disabled) => {
-            element.disabled = disabled;
-        });
-        return this.mount(element, options);
+        return this.mount(buildInput(this.scope, options), options);
     }
 
     protected toggle(options: ToggleOptions): HTMLElement {
-        const element = el("div", "dw-switch");
-        element.setAttribute("role", "switch");
-        element.tabIndex = 0;
-        const texts = el("div", "dw-switch__texts");
-        texts.append(el("p", "dw-switch__label", options.label));
-        if (options.description) texts.append(el("p", "dw-switch__description", options.description));
-        element.append(texts, el("span", "dw-switch__track"));
-
-        const read = typeof options.checked === "function" ? options.checked : null;
-        let checked = read ? safely(read, false) : (options.checked as boolean);
-        const render = () => {
-            if (read) checked = safely(read, checked);
-            element.setAttribute("aria-checked", String(checked));
-        };
-        const flip = () => {
-            if (isDisabledElement(element)) return;
-            checked = !checked;
-            element.setAttribute("aria-checked", String(checked));
-            options.onChange?.(checked);
-        };
-        element.addEventListener("click", flip);
-        element.addEventListener("keydown", (event) => {
-            if (event.key !== " " && event.key !== "Enter") return;
-            event.preventDefault();
-            flip();
-        });
-        render();
-        if (read) this.scope.refreshers.push(render);
-        this.watchDisabled(element, options.disabled);
-        return this.mount(element, options);
+        return this.mount(buildToggle(this.scope, options), options);
     }
 
     protected segmented<T>(options: SegmentedOptions<T>): HTMLElement {
-        if (options.menu) return this.popup(options);
-        const element = el("div", `dw-seg${options.vertical ? " dw-seg--vertical" : ""}`);
-        element.setAttribute("role", "radiogroup");
-        if (options.label) element.setAttribute("aria-label", options.label);
-        const read = typeof options.value === "function" ? (options.value as () => T) : null;
-        let value = read ? read() : (options.value as T);
-
-        const buttons = options.items.map((item) => {
-            const button = el("button", "dw-seg__opt", item.label);
-            button.type = "button";
-            button.setAttribute("role", "radio");
-            button.addEventListener("click", () => {
-                if (button.disabled || item.value === value) return;
-                value = item.value;
-                render();
-                options.onChange?.(item.value);
-            });
-            element.append(button);
-            return button;
-        });
-        const render = () => {
-            if (read) value = safely(read, value);
-            buttons.forEach((button, index) => {
-                const item = options.items[index];
-                const disabled = safely(() => !!options.isDisabled?.(item.value), true);
-                if (button.disabled !== disabled) button.disabled = disabled;
-                const checked = String(item.value === value);
-                if (button.getAttribute("aria-checked") !== checked) button.setAttribute("aria-checked", checked);
-            });
-        };
-        render();
-        // Availability can depend on other settings: re-evaluated every frame.
-        this.scope.refreshers.push(render);
-        return this.mount(element, options);
-    }
-
-    private popup<T>(options: SegmentedOptions<T>): HTMLElement {
-        const element = el("select", "dw-input dw-popup");
-        if (options.label) element.setAttribute("aria-label", options.label);
-        const read = typeof options.value === "function" ? (options.value as () => T) : null;
-        let value = read ? read() : (options.value as T);
-        options.items.forEach((item, index) => {
-            const option = el("option", "", item.label);
-            option.value = String(index);
-            element.append(option);
-        });
-        element.addEventListener("change", () => {
-            const item = options.items[element.selectedIndex];
-            if (!item || item.value === value) return;
-            value = item.value;
-            options.onChange?.(item.value);
-        });
-        const render = () => {
-            if (read) value = safely(read, value);
-            let allDisabled = true;
-            options.items.forEach((item, index) => {
-                const disabled = safely(() => !!options.isDisabled?.(item.value), true);
-                if (!disabled) allDisabled = false;
-                const option = element.options[index];
-                if (option.disabled !== disabled) option.disabled = disabled;
-            });
-            if (element.disabled !== allDisabled) element.disabled = allDisabled;
-            const index = options.items.findIndex((item) => item.value === value);
-            // Don't fight the user while the menu is open.
-            if (element.selectedIndex !== index && document.activeElement !== element) element.selectedIndex = index;
-        };
-        render();
-        this.scope.refreshers.push(render);
-        return this.mount(element, options);
+        return this.mount(buildSegmented(this.scope, options), options);
     }
 
     protected select(options: SelectOptions): HTMLSelectElement {
-        const element = el("select", "dw-input");
-        for (const option of options.options) {
-            const node = el("option", "", option.label);
-            node.value = option.value;
-            element.append(node);
-        }
-        element.value = options.value;
-        element.addEventListener("change", () => options.onChange?.(element.value));
-        return this.mount(element, options);
+        return this.mount(buildSelect(options), options);
     }
 
     protected container(options: Box = {}): HTMLDivElement {
@@ -620,32 +232,14 @@ export abstract class Screen {
 
     /** Returns the group's body. */
     protected section(options: SectionOptions): HTMLElement {
-        const element = el("section", "dw-section");
-        if (options.title || options.aside?.length) {
-            const head = el("div", "dw-section__head");
-            head.append(el("h2", "dw-section__title", options.title ?? ""));
-            if (options.aside?.length) {
-                const aside = el("div", "dw-section__aside");
-                aside.append(...options.aside);
-                head.append(aside);
-            }
-            element.append(head);
-        }
-        const body = el("div", "dw-section__body");
-        element.append(body);
-        if (options.description) element.append(el("p", "dw-section__description", options.description));
+        const { element, body } = buildSection(options);
         this.mount(element, options);
         return body;
     }
 
     /** Returns the control slot on the right. */
     protected row(options: RowOptions): HTMLElement {
-        const element = el("div", "dw-form-row");
-        const texts = el("div", "dw-form-row__texts");
-        texts.append(el("p", "dw-form-row__label", options.label));
-        if (options.description) texts.append(el("p", "dw-form-row__description", options.description));
-        const slot = el("div", "dw-form-row__control");
-        element.append(texts, slot);
+        const { element, slot } = buildRow(options);
         this.mount(element, options);
         return slot;
     }
