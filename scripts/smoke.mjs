@@ -16,7 +16,8 @@ const element = () => ({
 /** Functions the mod hooks: the mod SDK refuses to hook a missing one. */
 const HOOKED = [
     "GameKeyDown", "TextLoad", "DialogDraw", "DialogLeave", "DialogLeaveFocusItem", "CommonSetScreen", "DrawCharacter", "DrawItemPreview",
-    "DrawAssetGroupZone", "AppearanceGroupAllowed", "InventoryIsPermissionBlocked", "InventoryCheckLimitedPermission"
+    "DrawAssetGroupZone", "AppearanceGroupAllowed", "InventoryIsPermissionBlocked", "InventoryCheckLimitedPermission",
+    "CharacterAppearanceSetHeightModifiers"
 ];
 
 const storage = new Map();

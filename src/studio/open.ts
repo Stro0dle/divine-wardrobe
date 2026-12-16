@@ -1,4 +1,5 @@
 import { STUDIO_SCREEN, WARDROBE_SCREEN } from "@/config";
+import { isMannequin } from "@/outfits/apply";
 import { hook, HookPriority } from "@/sdk/mod";
 import { registerLayeringExit } from "./actions";
 import { exitExtended, leaveFocusItem } from "./extended";
@@ -83,6 +84,16 @@ function registerHooks(): void {
         } finally {
             character.IsPlayer = isPlayer;
         }
+    });
+    // Upright whatever they sit on (a cushion lowers by 200 and pushed the legs out of the frame).
+    hook("CharacterAppearanceSetHeightModifiers", HookPriority.OVERRIDE_BEHAVIOR, (args, next) => {
+        const result = next(args);
+        const character = args[0];
+        if (isMannequin(character)) {
+            character.HeightModifier = 0;
+            character.HeightRatioProportion = 1;
+        }
+        return result;
     });
     hook("AppearanceGroupAllowed", HookPriority.OVERRIDE_BEHAVIOR, (args, next) => (inStudioMode("appearance") && args[0] === studio.dummy ? true : next(args)));
     hook("CommonSetScreen", HookPriority.OVERRIDE_BEHAVIOR, (args, next) => (extended() ? Promise.resolve() as ReturnType<typeof next> : next(args)));

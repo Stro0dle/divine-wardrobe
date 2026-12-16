@@ -1,4 +1,4 @@
-import { applyItems, markOwnDummy, muteScripts, normalizeItem } from "@/outfits/apply";
+import { applyItems, markMannequin, markOwnDummy, normalizeItem } from "@/outfits/apply";
 import { session } from "@/outfits/session";
 import { findOutfit } from "@/outfits/library";
 import { outfitItems } from "@/storage/store";
@@ -73,7 +73,7 @@ const withoutItems = () => ownLook().filter((item) => !item.Asset.Group.IsItem()
 
 function createDummy(): Character {
     const dummy = CharacterLoadSimple("DivineWardrobe_Studio");
-    muteScripts(dummy);
+    markMannequin(dummy);
     const shape = dummy as Character & Record<string, unknown>;
     dummy.HeightRatio = Player.HeightRatio;
     dummy.HeightModifier = 3;
