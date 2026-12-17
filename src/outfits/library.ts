@@ -156,12 +156,19 @@ export function deleteFolder(name: string): boolean {
     return true;
 }
 
-/** Reads a backup file (Divine Wardrobe or BC Outfit Manager); null when it is not one. */
+/** An outfit entry the wardrobe can hold: a named entry whose data is a code (it may still turn out unreadable). */
+const isOutfitEntry = (outfit: unknown): outfit is Outfit =>
+    typeof outfit === "object" && outfit !== null && !Array.isArray(outfit)
+    && typeof (outfit as Outfit).name === "string" && (outfit as Outfit).name.trim() !== "" && typeof (outfit as Outfit).data === "string"
+    && ((outfit as Outfit).folder == null || typeof (outfit as Outfit).folder === "string");
+
+/** Reads a backup file (Divine Wardrobe or BC Outfit Manager); null when it is not one. Malformed entries are left out. */
 export function readBackup(text: string): WardrobeStore | null {
     try {
         const parsed = JSON.parse(text) as { data?: unknown } | null;
         const data = (parsed?.data ?? parsed) as Partial<WardrobeStore> | null;
-        return data && Array.isArray(data.outfits) ? normalize(data) : null;
+        if (!data || typeof data !== "object" || !Array.isArray(data.outfits)) return null;
+        return normalize({ ...data, outfits: data.outfits.filter(isOutfitEntry) });
     } catch {
         return null;
     }

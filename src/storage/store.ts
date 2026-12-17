@@ -148,13 +148,20 @@ export function commit<T>(change: (store: WardrobeStore) => T): T {
     }
 }
 
+/** Null for an outfit that cannot be read: callers show it as unreadable instead of failing. Non-object entries are skipped. */
 export function outfitItems(outfit: Outfit): StoredItem[] | null {
     const cached = itemsCache.get(outfit.data);
     if (cached) return cached;
-    const json = outfitJson(outfit.data);
-    if (!json) return null;
-    const items = JSON.parse(json) as StoredItem[];
-    if (!Array.isArray(items)) return null;
+    let parsed: unknown;
+    try {
+        const json = outfitJson(outfit.data);
+        if (!json) return null;
+        parsed = JSON.parse(json);
+    } catch {
+        return null;
+    }
+    if (!Array.isArray(parsed)) return null;
+    const items = parsed.filter((item): item is StoredItem => typeof item === "object" && item !== null && !Array.isArray(item));
     itemsCache.set(outfit.data, items);
     return items;
 }

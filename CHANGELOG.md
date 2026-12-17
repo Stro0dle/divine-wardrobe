@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Opening the wardrobe or the Studio no longer logs "Failed to load text strings for screen!" in the console.
+
+- Codes exported by the game ("Export (BCX)"...): per-layer settings (layer priorities, moves, sizes, rotations) are read back instead of being lost. The layering screen showed their boxes empty. Outfits already saved with them are repaired when worn or opened in the Studio.
+
 - Divine Padlock: offered among the padlocks when that mod is loaded (on yourself, or on someone running it who lets you lock her). Outfits saved with one put it back as a Divine Padlock; "Choose items" lists it as its own lock; codes carry it the way that mod sends it.
 
 - Selecting several outfits: a selection mode in the toolbar (every click ticks), "Tick all" / "Untick all" (the search's results only, when searching), shift-click for a range, and "New drawer…" in "Move to" to create one and move the outfits into it.

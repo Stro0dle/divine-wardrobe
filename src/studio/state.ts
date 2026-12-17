@@ -1,8 +1,9 @@
-import { applyItems, markMannequin, markOwnDummy, normalizeItem, refreshPreview } from "@/outfits/apply";
+import { applyItems, captureItems, markMannequin, markOwnDummy, normalizeItem, refreshPreview } from "@/outfits/apply";
 import { session } from "@/outfits/session";
 import { findOutfit } from "@/outfits/library";
 import { outfitItems } from "@/storage/store";
 import { logger } from "@/sdk/log";
+import type { OutfitItem } from "@/outfits/types";
 
 export type StudioMode = "items" | "locks" | "extended" | "color" | "layering" | "appearance";
 
@@ -108,14 +109,29 @@ function createDummy(): Character {
     return dummy;
 }
 
+/** Saved with a body (Studio and wardrobe saves keep the whole look), rather than clothes only. */
+const hasBody = (items: readonly OutfitItem[]) => items.some((item) => item?.Group === "BodyUpper");
+
+/**
+ * The player's look under an outfit. When the outfit carries its own body, her optional slots it leaves empty
+ * (markings, add-on eyes...) are left off: they were removed from it, and would come back on every opening.
+ */
+function baseFor(items: readonly OutfitItem[]): Item[] {
+    const base = withoutItems();
+    if (!hasBody(items)) return base;
+    const inOutfit = new Set(items.map((item) => item?.Group));
+    return base.filter((item) => !item.Asset.Group.AllowNone || inOutfit.has(item.Asset.Group.Name));
+}
+
 /** The chosen outfit, or a new one starting from the player as she is. */
 function startingLook(dummy: Character, outfitName: string | null): void {
     session.studio.workInProgress = null;
     const outfit = outfitName ? findOutfit(outfitName) : null;
-    const items = outfit ? outfitItems(outfit) : null;
+    const raw = outfit ? outfitItems(outfit) : null;
+    const items = raw ? raw.map(normalizeItem) : null;
     session.studio.editing = outfit && items ? outfit.name : null;
-    dummy.Appearance = outfit && items ? withoutItems() : ownLook();
-    if (outfit && items) applyItems(dummy, items.map(normalizeItem), { refresh: "local" });
+    dummy.Appearance = outfit && items ? baseFor(items) : ownLook();
+    if (outfit && items) applyItems(dummy, items, { refresh: "local" });
 }
 
 export function startStudio(outfitName: string | null): void {
@@ -134,7 +150,19 @@ export function startStudio(outfitName: string | null): void {
     }
     // Poses too: drawing alone left a kneeling player standing.
     refreshPreview(dummy);
+    markSaved();
 }
+
+/** The mannequin's outfit as last loaded or saved, to tell whether leaving would lose changes. */
+let savedLook: string | null = null;
+
+const currentLook = () => (studio.dummy ? JSON.stringify(captureItems(studio.dummy)) : null);
+
+export function markSaved(): void {
+    savedLook = currentLook();
+}
+
+export const hasUnsavedChanges = () => currentLook() !== savedLook;
 
 export function stopStudio(): void {
     if (studio.dummy) session.studio.workInProgress = [...studio.dummy.Appearance];
@@ -154,6 +182,7 @@ export function resetToBlank(): void {
     studio.dummy.Appearance = withoutItems();
     studio.group = null;
     CharacterRefresh(studio.dummy, false);
+    markSaved();
 }
 
 let changed: () => void = () => undefined;

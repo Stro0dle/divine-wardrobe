@@ -3,7 +3,9 @@ import { isMannequin } from "@/outfits/apply";
 import { hook, HookPriority } from "@/sdk/mod";
 import { registerLayeringExit } from "./actions";
 import { exitExtended, leaveFocusItem } from "./extended";
-import { asCurrent, inStudioMode, startStudio, stopStudio, studio, studioChanged } from "./state";
+import { t } from "@/i18n";
+import { confirmDialog } from "@/sdk/ui/dialogs";
+import { asCurrent, hasUnsavedChanges, inStudioMode, startStudio, stopStudio, studio, studioChanged } from "./state";
 import { buildStudio, clickStudio, relayoutStudio, removeStudio, runStudio } from "./StudioScreen";
 
 let requested: string | null = null;
@@ -22,11 +24,28 @@ export function leaveStudio(): void {
     void CommonSetScreen("Character", WARDROBE_SCREEN as ModuleScreens["Character"]);
 }
 
+let confirmingLeave = false;
+
+/** Back button and Escape: unsaved changes are lost on leaving, so ask first. */
+async function requestLeave(): Promise<void> {
+    if (confirmingLeave) return;
+    if (hasUnsavedChanges()) {
+        confirmingLeave = true;
+        try {
+            const leave = await confirmDialog(t("studio.leave_confirm"), { ok: t("studio.leave"), danger: true });
+            if (!leave || !inStudio()) return;
+        } finally {
+            confirmingLeave = false;
+        }
+    }
+    leaveStudio();
+}
+
 function load(): void {
     if (studio.mode === "appearance" && studio.dummy) studio.mode = "items";
     else startStudio(requested);
     requested = null;
-    buildStudio(leaveStudio);
+    buildStudio(() => void requestLeave());
 }
 
 function keyDown(event: KeyboardEvent): boolean {
@@ -38,7 +57,7 @@ function keyDown(event: KeyboardEvent): boolean {
         studio.mode = "items";
         studioChanged();
     }
-    else if (studio.mode === "items") leaveStudio();
+    else if (studio.mode === "items") void requestLeave();
     return true;
 }
 

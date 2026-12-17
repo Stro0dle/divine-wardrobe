@@ -83,15 +83,33 @@ export function serializeItem(item: Item | undefined): OutfitItem | null {
     };
 }
 
-/** Accepts the field names of older formats and imports, including the short one (N, G, C, D, P, K). */
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A string or a list of strings; anything else would be written onto the worn item as is. */
+function colorOf(value: unknown): ItemColor | undefined {
+    if (typeof value === "string") return value as ItemColor;
+    return Array.isArray(value) && value.every((color) => typeof color === "string") ? (value as ItemColor) : undefined;
+}
+
+/**
+ * Accepts the field names of older formats and imports, including the short one (N, G, C, D, P, K).
+ * Codes come from anyone: a field of the wrong type is dropped, never passed on to BC.
+ */
 export function normalizeItem(raw: Record<string, unknown>): OutfitItem {
+    if (!isPlainObject(raw)) return { Name: undefined as unknown as string, Group: undefined as unknown as string };
+    const name = raw.Name ?? raw.name ?? raw.AssetName ?? raw.asset ?? raw.N;
+    const group = raw.Group ?? raw.group ?? raw.AssetGroup ?? raw.Category ?? raw.G;
+    const difficulty = raw.Difficulty ?? raw.difficulty ?? raw.D;
+    const property = raw.Property ?? raw.property ?? raw.P;
+    const craft = raw.Craft ?? raw.craft ?? raw.K;
     return {
-        Name: (raw.Name ?? raw.name ?? raw.AssetName ?? raw.asset ?? raw.N) as string,
-        Group: (raw.Group ?? raw.group ?? raw.AssetGroup ?? raw.Category ?? raw.G) as string,
-        Color: (raw.Color ?? raw.color ?? raw.C) as ItemColor | undefined,
-        Difficulty: (raw.Difficulty ?? raw.difficulty ?? raw.D) as number | undefined,
-        Property: (raw.Property ?? raw.property ?? raw.P) as ItemProperties | undefined,
-        Craft: (raw.Craft ?? raw.craft ?? raw.K) as CraftingItem | undefined
+        Name: (typeof name === "string" ? name : undefined) as string,
+        Group: (typeof group === "string" ? group : undefined) as string,
+        Color: colorOf(raw.Color ?? raw.color ?? raw.C),
+        Difficulty: typeof difficulty === "number" && Number.isFinite(difficulty) ? difficulty : undefined,
+        Property: isPlainObject(property) ? (property as ItemProperties) : undefined,
+        Craft: isPlainObject(craft) ? (craft as unknown as CraftingItem) : undefined
     };
 }
 
@@ -130,7 +148,7 @@ function applySavedDifficulty(worn: Item, saved: number | undefined): void {
     if (typeof saved !== "number" || !Number.isFinite(saved)) return;
     const secure = (worn.Craft?.Effects as { Secure?: number } | undefined)?.Secure ?? 0;
     const max = SkillGetLevel(Player, "Bondage") + 4 + (worn.Asset.Difficulty || 0) + secure * 4;
-    worn.Difficulty = Math.max(TightenLoosenItemMinimumDifficulty, Math.min(max, saved));
+    worn.Difficulty = Math.round(Math.max(TightenLoosenItemMinimumDifficulty, Math.min(max, saved)));
 }
 
 const RESTORED_LOCK_KEYS = [
@@ -180,12 +198,42 @@ function setSavedOptions(target: Character, worn: Item, saved: ItemProperties): 
     return Object.entries(record).every(([key, value]) => current[key] === value);
 }
 
+/** Keys that would reach the object's prototype rather than a property of its own. */
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+type PropertyReader = { decompress(property: unknown, itemData: { asset: Asset }): ItemProperties };
+
+/**
+ * BC's own exports ("Export (BCX)", appearance bundles) compress some properties: per-layer ones (layer priorities,
+ * moves, rotations...) become strings BC cannot read on a worn item. Read back with BC's own reader, which leaves
+ * values that are already readable as they are. A property it cannot read is kept as saved.
+ */
+export function decompressProperties(asset: Asset, saved: ItemProperties | undefined): ItemProperties | undefined {
+    if (!isPlainObject(saved) || typeof PropertyData === "undefined") return saved;
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(saved)) {
+        if (UNSAFE_KEYS.has(key)) continue;
+        const reader = Object.hasOwn(PropertyData, key) ? (PropertyData[key as keyof ItemProperties] as unknown as PropertyReader) : undefined;
+        if (!reader || value == null) {
+            result[key] = value;
+            continue;
+        }
+        try {
+            Object.assign(result, reader.decompress(value, { asset }));
+        } catch (error) {
+            logger.warn(`Could not read ${key} of ${asset.Name}`, error);
+            result[key] = value;
+        }
+    }
+    return result as ItemProperties;
+}
+
 /** Effects BC derived from the options win: older saves can hold the default option's effects. The lock is set after. */
 export function restoreProperties(target: Character, worn: Item, saved: ItemProperties | undefined): void {
-    if (!saved) return;
+    if (!isPlainObject(saved)) return;
     const derived = setSavedOptions(target, worn, saved);
     for (const [key, value] of Object.entries(saved)) {
-        if (SKIPPED_PROPERTIES.has(key) || value == null || (derived && (key === "Effect" || key === "Type"))) continue;
+        if (UNSAFE_KEYS.has(key) || SKIPPED_PROPERTIES.has(key) || value == null || (derived && (key === "Effect" || key === "Type"))) continue;
         worn.Property ??= {};
         (worn.Property as Record<string, unknown>)[key] = key === "Effect" && Array.isArray(value) ? value.filter((effect) => effect !== "Lock") : value;
     }
@@ -222,32 +270,66 @@ export function groupsToEmpty(worn: readonly Item[], items: readonly OutfitItem[
     return replaced;
 }
 
-/** Locked slots never change. */
+/** A craft BC can repair is repaired in place; one it cannot (unknown item...) is dropped, as BC does on a worn item. */
+function validCraft(craft: CraftingPartialItem | CraftingItem | null, asset: Asset): CraftingPartialItem | CraftingItem | null {
+    if (!craft) return null;
+    const status = CraftingValidate(craft as CraftingItem, asset, false, false, (craft as CraftingItem).Partial !== false);
+    return status === CraftingStatusType.CRITICAL_ERROR ? null : craft;
+}
+
+/**
+ * BC's own checks on a worn item (colors, effects, locks, hidden groups, poses, opacity, craft, options), as every
+ * client runs them on what it receives: what we send is then exactly what they keep. Options are fixed first without a
+ * refresh, so BC's call finds nothing left to fix and never refreshes the character itself.
+ * Not on mannequins: never sent, and BC judges locks against the wearer, so owner and lover locks would be dropped
+ * from a member-less mannequin, then from the outfit the Studio saves from it.
+ */
+function sanitizeWorn(target: Character, worn: Item): void {
+    ExtendedItemInit(target, worn, false, false);
+    if (!isMannequin(target)) ValidationSanitizeProperties(target, worn);
+}
+
+function wearItem(target: Character, item: OutfitItem, padlock: PadlockChoice, skipLocks: ReadonlySet<string> | undefined, bondage: number, crafter: { name: string; number: number }): void {
+    const asset = AssetGet(target.AssetFamily, item.Group as AssetGroupName, item.Name);
+    if (!asset) return;
+    // Copies: worn items get edited in place, the stored outfit must not change with them.
+    const saved = decompressProperties(asset, item.Property ? structuredClone(item.Property) : undefined);
+    const color = item.Color == null ? null : structuredClone(item.Color);
+    const craft = validCraft(item.Craft ? (saved ? partialCraft(item.Craft, crafter) : presetCraft(item.Craft, crafter)) : null, asset);
+    const worn = InventoryWear(target, item.Name, item.Group as AssetGroupName, color, bondage, Player.MemberNumber, craft, false);
+    if (!worn) return;
+    applySavedDifficulty(worn, item.Difficulty);
+    restoreProperties(target, worn, saved);
+    setPadlock(target, worn, saved, padlock, skipLocks);
+    sanitizeWorn(target, worn);
+}
+
+/** Locked slots never change. All or nothing: if an item fails, the character is left as she was and nothing is sent. */
 export function applyItems(target: Character, items: OutfitItem[], options: ApplyOptions = {}): void {
     const shouldApply = options.shouldApply ?? (() => true);
     const padlock = options.padlock ?? "keep";
-    const replaced = groupsToEmpty(target.Appearance, items, shouldApply, options.takeOff);
-    target.Appearance = target.Appearance.filter((item) => {
-        const group = item.Asset?.Group?.Name;
-        return !group || !replaced.has(group) || isLocked(target, group);
-    });
+    const before = target.Appearance;
+    try {
+        const replaced = groupsToEmpty(target.Appearance, items, shouldApply, options.takeOff);
+        target.Appearance = target.Appearance.filter((item) => {
+            const group = item.Asset?.Group?.Name;
+            return !group || !replaced.has(group) || isLocked(target, group);
+        });
 
-    const bondage = SkillGetLevel(Player, "Bondage");
-    const crafter = { name: CharacterNickname(Player) ?? "", number: Player.MemberNumber ?? 0 };
-    for (const item of items) {
-        if (!item?.Name || !item.Group || !shouldApply(item.Group) || isLocked(target, item.Group)) continue;
-        const asset = AssetGet(target.AssetFamily, item.Group as AssetGroupName, item.Name);
-        if (!asset) continue;
-        // Copies: worn items get edited in place, the stored outfit must not change with them.
-        const saved = item.Property ? structuredClone(item.Property) : undefined;
-        const color = item.Color == null ? null : structuredClone(item.Color);
-        const craft = item.Craft ? (saved ? partialCraft(item.Craft, crafter) : presetCraft(item.Craft, crafter)) : null;
-        if (craft) CraftingValidate(craft as CraftingItem, asset, false, false, craft.Partial !== false);
-        const worn = InventoryWear(target, item.Name, item.Group as AssetGroupName, color, bondage, Player.MemberNumber, craft, false);
-        if (!worn) continue;
-        applySavedDifficulty(worn, item.Difficulty);
-        restoreProperties(target, worn, saved);
-        setPadlock(target, worn, saved, padlock, options.skipLocks);
+        const bondage = SkillGetLevel(Player, "Bondage");
+        const crafter = { name: CharacterNickname(Player) ?? "", number: Player.MemberNumber ?? 0 };
+        for (const item of items) {
+            if (!item?.Name || !item.Group || !shouldApply(item.Group) || isLocked(target, item.Group)) continue;
+            wearItem(target, item, padlock, options.skipLocks, bondage, crafter);
+        }
+    } catch (error) {
+        target.Appearance = before;
+        try {
+            refreshPreview(target);
+        } catch {
+            // Redrawing is a courtesy: the appearance itself is already back.
+        }
+        throw error;
     }
     refresh(target, options.refresh ?? "local");
 }

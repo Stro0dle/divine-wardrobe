@@ -5,7 +5,7 @@ import { choiceDialog, confirmDialog, promptDialog } from "@/sdk/ui/dialogs";
 import { showModal } from "@/sdk/ui/modal";
 import { toasts } from "@/sdk/ui/toasts";
 import { exportStore, outfitItems, outfitCode, store, type Outfit, type WardrobeStore } from "@/storage/store";
-import { applyItems, blocksCosplay, captureItems, filteredItems, isOwnCharacter, normalizeItem, sectionOf, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
+import { applyItems, blocksCosplay, captureItems, decompressProperties, filteredItems, isOwnCharacter, normalizeItem, sectionOf, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
 import { decodeCode, encodeItems } from "@/outfits/codes";
 import { checkName, deleteEverything, deleteOutfits, findOutfit, folderExists, freeSlots, importFromBcom, mainFolderName, nameConflict, readBackup, renameOutfit, restoreBackup, restoreConflicts, saveOutfit, type NameKind, type RestoreMode } from "@/outfits/library";
 import { padlockSession } from "@/outfits/padlocks";
@@ -91,7 +91,7 @@ function importedItems(items: OutfitItem[], withBody: boolean): OutfitItem[] {
     const temp = CharacterLoadSimple("DivineWardrobe_Import");
     temp.Appearance = items.filter((item) => withBody || sectionOf(item.Group) !== "body").flatMap((item) => {
         const asset = AssetGet(temp.AssetFamily, item.Group as AssetGroupName, item.Name);
-        return asset ? [{ Asset: asset, Color: item.Color ?? "Default", Property: item.Property ?? {}, Craft: item.Craft } as Item] : [];
+        return asset ? [{ Asset: asset, Color: item.Color ?? "Default", Property: decompressProperties(asset, item.Property) ?? {}, Craft: item.Craft } as Item] : [];
     });
     return captureItems(temp);
 }

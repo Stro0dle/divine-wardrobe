@@ -25,7 +25,10 @@ function stubWearing(target: Character): void {
         SkillGetLevel: () => 0,
         CharacterNickname: () => "Me",
         AssetGet: (_family: string, group: string, name: string) => ({ Name: name, Group: { Name: group, Category: "Item" }, Archetype: undefined }),
-        CraftingValidate: () => undefined,
+        CraftingValidate: () => 2,
+        CraftingStatusType: { OK: 2, ERROR: 1, CRITICAL_ERROR: 0 },
+        ExtendedItemInit: () => false,
+        ValidationSanitizeProperties: () => false,
         InventoryGet: (c: Character, group: string) => c.Appearance.find((item) => item.Asset.Group.Name === group) ?? null,
         InventoryItemHasEffect: () => false,
         InventoryWear: (c: Character, name: string, group: string) => {

@@ -234,6 +234,8 @@
         "clear_confirm": "Remove every restraint from the mannequin?",
         "new": "New outfit",
         "new_confirm": "Stop editing $name and start from scratch?",
+        "leave_confirm": "This outfit has unsaved changes. Leave the Studio and lose them?",
+        "leave": "Leave",
         "help": "Help",
         "blocked_permission": "Blocked by your item permissions.",
         "blocked_prerequisite": "Can't be worn with the current items or pose.",

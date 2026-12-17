@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import LZString from "lz-string";
-import { checkName, mainFolderName, outfitsIn, restoreBackup, setMainFolderName } from "@/outfits/library";
-import { exportStore, loadStore, normalize, store } from "@/storage/store";
+import { checkName, mainFolderName, outfitsIn, readBackup, restoreBackup, setMainFolderName } from "@/outfits/library";
+import { exportStore, loadStore, normalize, outfitItems, store } from "@/storage/store";
 import { FakeStorage } from "./setup";
 
 const MEMBER = 1234;
@@ -50,5 +50,20 @@ describe("default drawer name", () => {
     it("may use a reserved word, which other drawers may not", () => {
         expect(checkName("Default", "folder")).toEqual({ error: "reserved" });
         expect(checkName("Default", "folder", true)).toEqual({ name: "Default" });
+    });
+});
+
+describe("malformed data", () => {
+    it("leaves malformed outfits of a backup file out", () => {
+        const file = JSON.stringify({ data: { outfits: [null, 5, { name: 3, data: "x" }, { name: "Ok", data: code("#FF0000") }, { name: "NoData" }], folders: ["Main"] } });
+        expect(readBackup(file)?.outfits.map((outfit) => outfit.name)).toEqual(["Ok"]);
+        expect(readBackup("not json")).toBeNull();
+    });
+
+    it("reads an unreadable outfit as null, and skips entries that are not items", () => {
+        expect(outfitItems({ name: "Broken", data: "!!!not a code" })).toBeNull();
+        expect(outfitItems({ name: "NotList", data: LZString.compressToBase64("{\"a\":1}") })).toBeNull();
+        const mixed = LZString.compressToBase64(JSON.stringify([null, 3, { Name: "Bra1", Group: "Bra" }]));
+        expect(outfitItems({ name: "Mixed", data: mixed })).toEqual([{ Name: "Bra1", Group: "Bra" }]);
     });
 });

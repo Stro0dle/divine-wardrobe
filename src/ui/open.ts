@@ -58,11 +58,15 @@ function registerScreen(): void {
     ServerPlayerChatRoom.register({ screen: WARDROBE_SCREEN as ScreenName, callback: () => currentScreen() instanceof WardrobeScreen });
 }
 
-/** Our screens have no CSV text file. */
+/**
+ * Our screens have no CSV text file. Hand back an empty, already loaded text cache:
+ * CommonSetScreen awaits its `loadedPromise` and logs an error when there is none.
+ */
 function skipTexts(): void {
     const ours = [WARDROBE_SCREEN, STUDIO_SCREEN] as string[];
+    const noTexts = { cache: {}, loadedPromise: Promise.resolve(), get: (key: string) => key } as unknown as TextCache;
     hook("TextLoad", HookPriority.OVERRIDE_BEHAVIOR, (args, next) => {
-        if (ours.includes(CurrentScreen)) return undefined as never;
+        if (ours.includes(args[0] || CurrentScreen)) return noTexts;
         return next(args);
     });
 }

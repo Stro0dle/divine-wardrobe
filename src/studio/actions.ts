@@ -9,7 +9,7 @@ import { decodeCode, encodeItems } from "@/outfits/codes";
 import { findOutfit, saveOutfit } from "@/outfits/library";
 import { session } from "@/outfits/session";
 import { copyText, guarded, saveCurrent } from "@/ui/actions";
-import { borrowIsPlayer, equipped, resetToBlank, studio, studioChanged } from "./state";
+import { borrowIsPlayer, equipped, markSaved, resetToBlank, studio, studioChanged } from "./state";
 
 export async function saveFromStudio(): Promise<void> {
     const dummy = studio.dummy;
@@ -24,11 +24,13 @@ export async function saveFromStudio(): Promise<void> {
     if (!choice) return;
     if (choice === "overwrite" && editing) {
         if (guarded(() => saveOutfit(editing.name, editing.folder ?? MAIN_FOLDER, captureItems(dummy))) === null) return;
+        markSaved();
         toasts.success({ message: t("toasts.outfit_replaced", { name: editing.name }) });
         return;
     }
     const name = await saveCurrent(dummy);
     if (!name) return;
+    markSaved();
     session.studio.editing = name;
     studioChanged();
 }

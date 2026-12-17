@@ -33,6 +33,30 @@ export const MEDIA_CSS = `
     .dw-cat { min-height: 2.6em; }
     .dw-legend__item { font-size: 0.85em; }
 }
+/*
+ * Narrow screens (phones in portrait): no room for a dialog beside the preview (50vw left ~150px of text), so dialogs
+ * take the whole width, with smaller margins and type. Inputs stay 16px (iOS zooms below).
+ */
+@media (max-width: 640px) {
+    .dw-modal-overlay { padding: 8px; }
+    .dw-modal-overlay--beside { padding-left: 8px; justify-content: center; background: rgba(8, 6, 3, 0.55); }
+    .dw-modal, .dw-modal-overlay--beside .dw-modal { max-width: 100%; }
+    .dw-modal { display: flex; flex-direction: column; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: 12px; }
+    .dw-modal__frame { inset: 5px; }
+    .dw-modal__frame, .dw-modal__frame::after { --len: 26px; }
+    .dw-modal__frame::after { --len: 16px; inset: 4px; }
+    .dw-modal__head { flex-shrink: 0; gap: 8px; padding: 16px 18px 4px; }
+    .dw-modal__title { font-size: 20px; overflow-wrap: anywhere; }
+    .dw-modal__mark { width: 32px; height: 32px; }
+    .dw-modal__body { flex: 1 1 auto; min-height: 0; max-height: none; gap: 10px; margin-right: 6px; padding: 6px 6px 12px 18px; font-size: 14px; line-height: 1.45; }
+    .dw-modal__body h3 { font-size: 16px; }
+    .dw-modal__foot { flex-shrink: 0; flex-wrap: wrap; gap: 8px; padding: 4px 18px 16px; }
+    .dw-modal .dw-button { font-size: 14px; padding: 8px 14px; }
+    .dw-slots { height: auto; overflow: visible; gap: 0.6em; }
+    .dw-cat { flex-wrap: wrap; column-gap: 0.5em; row-gap: 0; padding-right: 0.2em; }
+    .dw-cat__label { flex: 1 1 7em; }
+    .dw-slot__item { max-width: 45%; }
+}
 @media (prefers-reduced-transparency: reduce) {
     .dw-toast { background: #e8ddc5; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

@@ -234,6 +234,8 @@
         "clear_confirm": "Retirer toutes les entraves du mannequin ?",
         "new": "Nouvelle tenue",
         "new_confirm": "Arrêter de modifier $name et repartir de zéro ?",
+        "leave_confirm": "Cette tenue a des modifications non enregistrées. Quitter le Studio et les perdre ?",
+        "leave": "Quitter",
         "help": "Aide",
         "blocked_permission": "Bloqué par tes permissions d'objets.",
         "blocked_prerequisite": "Impossible avec les objets ou la pose actuels.",

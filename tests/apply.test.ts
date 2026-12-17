@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { captureItems, filteredItems, groupsToEmpty, lockTypesOf, normalizeItem, partialCraft, restoreProperties, sameCraft, sectionOf, shouldApplyGroup } from "@/outfits/apply";
+import { beforeEach, describe, expect, it } from "vitest";
+import { applyItems, captureItems, decompressProperties, filteredItems, groupsToEmpty, lockTypesOf, markMannequin, normalizeItem, partialCraft, restoreProperties, sameCraft, sectionOf, shouldApplyGroup } from "@/outfits/apply";
 import type { OutfitItem } from "@/outfits/types";
 
 const crafter = { name: "Me", number: 1 };
@@ -110,6 +110,117 @@ describe("normalizeItem", () => {
         const item = normalizeItem({ N: "ModularChastityBelt", G: "ItemPelvis", C: ["#CC43C8"], P: { TypeRecord: { a: 1 } }, K: craft });
         expect(item).toEqual({ Name: "ModularChastityBelt", Group: "ItemPelvis", Color: ["#CC43C8"], Difficulty: undefined, Property: { TypeRecord: { a: 1 } }, Craft: craft });
     });
+
+    it("drops fields of the wrong type instead of passing them to BC", () => {
+        const item = normalizeItem({ Name: "Rope", Group: "ItemArms", Color: [1, 2], Difficulty: "9", Property: "Tight", Craft: ["x"] });
+        expect(item).toEqual({ Name: "Rope", Group: "ItemArms", Color: undefined, Difficulty: undefined, Property: undefined, Craft: undefined });
+        expect(normalizeItem({ Name: "Rope", Group: "ItemArms", Difficulty: Infinity }).Difficulty).toBeUndefined();
+        expect(normalizeItem({ Name: 5, Group: null }).Name).toBeUndefined();
+    });
+
+    it("survives an entry that is not an object", () => {
+        expect(normalizeItem(null as unknown as Record<string, unknown>).Name).toBeUndefined();
+    });
+});
+
+describe("restoreProperties safety", () => {
+    it("never writes onto the prototype", () => {
+        const item = { Asset: { Name: "Collar", Archetype: undefined }, Property: {} } as unknown as Item;
+        const saved = JSON.parse('{"__proto__": {"polluted": true}, "OverridePriority": 2}') as ItemProperties;
+        restoreProperties({} as Character, item, saved);
+        expect(item.Property).toEqual({ OverridePriority: 2 });
+        expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+        expect(Object.getPrototypeOf(item.Property)).toBe(Object.prototype);
+    });
+
+    it("ignores saved properties that are not an object", () => {
+        const item = { Asset: { Name: "Collar", Archetype: undefined }, Property: {} } as unknown as Item;
+        restoreProperties({} as Character, item, "Tight" as unknown as ItemProperties);
+        expect(item.Property).toEqual({});
+    });
+});
+
+describe("applyItems safety", () => {
+    let sanitized: string[];
+    let craftStatus: number;
+    let failOn: string | null;
+    const target = { Appearance: [] as Item[], AssetFamily: "Female3DCG" } as unknown as Character;
+    const wornItem = (name: string, group: string) => ({ Asset: { Name: name, Difficulty: 0, Group: { Name: group, Category: "Item" } }, Property: {} }) as unknown as Item;
+
+    beforeEach(() => {
+        sanitized = [];
+        craftStatus = 2;
+        failOn = null;
+        Object.assign(globalThis, {
+            AssetGroup: [],
+            Player: { MemberNumber: 1, AssetFamily: "Female3DCG", Appearance: [] },
+            SkillGetLevel: () => 0,
+            TightenLoosenItemMinimumDifficulty: -10,
+            CharacterNickname: () => "Me",
+            AssetGet: (_family: string, group: string, name: string) => ({ Name: name, Difficulty: 0, Group: { Name: group, Category: "Item" } }),
+            CraftingValidate: () => craftStatus,
+            CraftingStatusType: { OK: 2, ERROR: 1, CRITICAL_ERROR: 0 },
+            ExtendedItemInit: () => false,
+            ValidationSanitizeProperties: (_c: Character, item: Item) => {
+                sanitized.push(item.Asset.Name);
+                return false;
+            },
+            InventoryGet: (c: Character, group: string) => c.Appearance.find((item) => item.Asset.Group.Name === group) ?? null,
+            InventoryItemHasEffect: () => false,
+            InventoryWear: (c: Character, name: string, group: string, _color: unknown, _difficulty: unknown, _member: unknown, craft: unknown) => {
+                if (name === failOn) throw new Error("BC refused");
+                const item = { ...wornItem(name, group), Craft: craft ?? undefined } as Item;
+                c.Appearance.push(item);
+                return item;
+            },
+            InventoryLock: () => undefined,
+            ValidationDeleteLock: () => undefined,
+            CharacterRefresh: () => undefined,
+            CharacterLoadEffect: () => undefined,
+            PoseRefresh: () => undefined,
+            CharacterLoadCanvas: () => undefined,
+            ServerPlayerIsInChatRoom: () => false
+        });
+        target.Appearance = [wornItem("OldRope", "ItemArms")];
+    });
+
+    it("runs BC's own checks on every worn item", () => {
+        applyItems(target, [{ Name: "Rope", Group: "ItemArms" }, { Name: "Collar", Group: "ItemNeck" }]);
+        expect(sanitized).toEqual(["Rope", "Collar"]);
+    });
+
+    it("leaves locks on a mannequin to BC: it is never sent, and BC would judge them against a member-less character", () => {
+        const mannequin = { Appearance: [] as Item[], AssetFamily: "Female3DCG" } as unknown as Character;
+        markMannequin(mannequin);
+        applyItems(mannequin, [{ Name: "Rope", Group: "ItemArms" }]);
+        expect(sanitized).toEqual([]);
+        expect(mannequin.Appearance.map((item) => item.Asset.Name)).toEqual(["Rope"]);
+    });
+
+    it("drops a craft BC cannot repair", () => {
+        craftStatus = 0;
+        applyItems(target, [{ Name: "Rope", Group: "ItemArms", Craft: { Name: "Bad" } as CraftingItem }]);
+        expect(target.Appearance[0].Craft).toBeUndefined();
+    });
+
+    it("keeps a craft BC can repair", () => {
+        craftStatus = 1;
+        applyItems(target, [{ Name: "Rope", Group: "ItemArms", Craft: { Name: "Fixable" } as CraftingItem }]);
+        expect(target.Appearance[0].Craft?.Name).toBe("Fixable");
+    });
+
+    it("rounds and clamps the saved tightness", () => {
+        applyItems(target, [{ Name: "Rope", Group: "ItemArms", Difficulty: 2.6 }, { Name: "Collar", Group: "ItemNeck", Difficulty: 99 }]);
+        expect(target.Appearance.map((item) => item.Difficulty)).toEqual([3, 4]);
+    });
+
+    it("leaves the character as she was when an item fails", () => {
+        const before = target.Appearance;
+        failOn = "Collar";
+        expect(() => applyItems(target, [{ Name: "Rope", Group: "ItemArms" }, { Name: "Collar", Group: "ItemNeck" }])).toThrow("BC refused");
+        expect(target.Appearance).toBe(before);
+        expect(target.Appearance.map((item) => item.Asset.Name)).toEqual(["OldRope"]);
+    });
 });
 
 /** Stands in for BC's groups: only the flags sectionOf and shouldApplyGroup read. */
@@ -204,5 +315,48 @@ describe("what wearing empties", () => {
         stubGroups();
         const keepNeck = (group: string) => group !== "ItemNeck";
         expect([...groupsToEmpty(wearing, outfit, keepNeck, new Set(["ItemNeck"]))]).toEqual(["Cloth"]);
+    });
+});
+
+describe("decompressProperties", () => {
+    const asset = { Name: "RuffledDress", Layer: [{ Name: "Bodice" }, { Name: "Skirt" }] } as unknown as Asset;
+    // Stands in for BC's reader: per-layer records arrive as "Bodice=12" strings in exported codes.
+    const perLayer = {
+        decompress(prop: unknown, { asset: read }: { asset: Asset }) {
+            if (read !== asset) throw new Error("wrong asset");
+            if (typeof prop !== "string") return { OverridePriority: prop };
+            const [layer, value] = prop.split("=");
+            return { OverridePriority: { [layer]: Number(value) } };
+        }
+    };
+    const plain = { decompress: (prop: unknown) => ({ Opacity: prop }) };
+    const broken = { decompress: () => { throw new Error("unreadable"); } };
+
+    beforeEach(() => {
+        Object.assign(globalThis, { PropertyData: { OverridePriority: perLayer, Opacity: plain, LayerRotation: broken } });
+    });
+
+    it("reads back per-layer values BC compressed into a string", () => {
+        const saved = { OverridePriority: "Bodice=12", Opacity: 0.5 } as unknown as ItemProperties;
+        expect(decompressProperties(asset, saved)).toEqual({ OverridePriority: { Bodice: 12 }, Opacity: 0.5 });
+    });
+
+    it("leaves readable values, unknown keys and unreadable ones as saved", () => {
+        const saved = { OverridePriority: { Skirt: 3 }, Custom: "x", LayerRotation: "??" } as unknown as ItemProperties;
+        expect(decompressProperties(asset, saved)).toEqual({ OverridePriority: { Skirt: 3 }, Custom: "x", LayerRotation: "??" });
+    });
+
+    it("drops keys that would reach the prototype", () => {
+        const saved = JSON.parse('{"__proto__": {"polluted": true}, "Opacity": 1}') as ItemProperties;
+        const result = decompressProperties(asset, saved);
+        expect(result).toEqual({ Opacity: 1 });
+        expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+    });
+
+    it("returns the input when there is nothing to read or BC's reader is missing", () => {
+        expect(decompressProperties(asset, undefined)).toBeUndefined();
+        delete (globalThis as { PropertyData?: unknown }).PropertyData;
+        const saved = { OverridePriority: "Bodice=12" } as unknown as ItemProperties;
+        expect(decompressProperties(asset, saved)).toBe(saved);
     });
 });
