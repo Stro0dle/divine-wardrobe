@@ -4,7 +4,7 @@ import { icon } from "@/sdk/ui/icons";
 import { showModal } from "@/sdk/ui/modal";
 import { el } from "@/sdk/ui/screen";
 import { blocksCosplay, groupOf, isOwnCharacter, lockTypesOf, normalizeItem, sameCraft, sectionOf, type Section } from "@/outfits/apply";
-import { modSlotOf } from "@/outfits/modSlots";
+import { coveredSlots, modSlotOf } from "@/outfits/modSlots";
 import { padlockSession, savedLockName } from "@/outfits/padlocks";
 import { lockSkipsOf, session, takeOffOf, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
@@ -108,12 +108,15 @@ function listed(target: Character, group: string, own: boolean): boolean {
 function slotsOf(target: Character, items: OutfitItem[]): Slot[] {
     const own = isOwnCharacter(target);
     const saved = new Map(items.filter((item) => item?.Group && item.Name && listed(target, item.Group, own)).map((item) => [item.Group, item]));
+    const inOutfit = new Set(items.map((item) => item?.Group));
     const wornGroups = target.Appearance.filter((item) => listed(target, item.Asset.Group.Name, own)).map((item) => item.Asset.Group.Name);
     return [...new Set([...saved.keys(), ...wornGroups])]
         .map((group) => ({ group, outfitItem: saved.get(group), wornItem: InventoryGet(target, group as AssetGroupName) ?? undefined }))
         .filter(({ outfitItem, wornItem }) => !identical(outfitItem, wornItem))
         .map(({ group, outfitItem, wornItem }) => {
             const locked = !!wornItem && InventoryItemHasEffect(wornItem, "Lock");
+            // Add-on hair, eyes or body over a slot the outfit fills: comes off with it.
+            const covers = !outfitItem && coveredSlots(group).some((name) => inOutfit.has(name));
             const extra = !outfitItem && groupOf(group)?.Category === "Item";
             return {
                 group,
@@ -122,8 +125,8 @@ function slotsOf(target: Character, items: OutfitItem[]): Slot[] {
                 outfitItem: outfitItem ? itemLabel(outfitItem, target.AssetFamily) : null,
                 wornItem: wornItem ? wornLabel(wornItem) : null,
                 extra,
-                // Hair and body the outfit leaves empty cannot be emptied.
-                fixed: !groupOf(group) ? "missing" : locked ? "locked" : !outfitItem && !extra && !groupOf(group)?.Clothing ? "untouched" : null,
+                // Other hair and body the outfit leaves empty cannot be emptied.
+                fixed: !groupOf(group) ? "missing" : locked ? "locked" : !outfitItem && !extra && !covers && !groupOf(group)?.Clothing ? "untouched" : null,
                 mod: groupOf(group) ? undefined : modSlotOf(group)?.mod
             } satisfies Slot;
         })

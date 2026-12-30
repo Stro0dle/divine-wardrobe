@@ -325,6 +325,8 @@
         "outfit_unreadable": "This outfit can't be read.",
         "wear_failed": "The outfit couldn't be put on.",
         "outfit_worn": "$name put on",
+        "outfit_worn_missing": "$name put on, except $count item(s) not found. Add-on not loaded?",
+        "missing_kept": "$count item(s) not found, kept in the outfit. Add-on not loaded?",
         "studio_imported": "$count items imported",
         "folder_created": "$folder drawer created",
         "folder_renamed": "Renamed to $folder",

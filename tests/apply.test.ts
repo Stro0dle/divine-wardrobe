@@ -214,6 +214,14 @@ describe("applyItems safety", () => {
         expect(target.Appearance.map((item) => item.Difficulty)).toEqual([3, 4]);
     });
 
+    it("keeps the worn hair when the outfit's is unknown to the game", () => {
+        const known = AssetGet;
+        Object.assign(globalThis, { AssetGet: (family: IAssetFamily, group: AssetGroupName, name: string) => (name === "Gone" ? null : known(family, group, name)) });
+        target.Appearance = [wornItem("MyHair", "HairFront"), wornItem("MyModHair", "新前发_Luzi")];
+        applyItems(target, [{ Name: "Gone", Group: "HairFront" }, { Name: "Rope", Group: "ItemArms" }]);
+        expect(target.Appearance.map((item) => item.Asset.Name)).toEqual(["MyHair", "MyModHair", "Rope"]);
+    });
+
     it("leaves the character as she was when an item fails", () => {
         const before = target.Appearance;
         failOn = "Collar";
@@ -309,6 +317,24 @@ describe("what wearing empties", () => {
         stubGroups();
         expect([...groupsToEmpty(wearing, outfit, () => true)].sort()).toEqual(["Cloth", "ItemNeck"]);
         expect([...groupsToEmpty(wearing, outfit, () => true, new Set(["ItemArms"]))].sort()).toEqual(["Cloth", "ItemArms", "ItemNeck"]);
+    });
+
+    it("takes off add-on hair, eyes and body only over what the outfit brings", () => {
+        stubGroups();
+        const look = ["新前发_Luzi", "新前发_Luzi_stack", "新后发_Luzi", "左眼_Luzi", "右眼_Luzi", "动物身体_Luzi"].map((name) => worn(name, "Appearance"));
+        const emptied = (...groups: string[]) => [...groupsToEmpty(look, groups.map((Group) => ({ Name: "New", Group })), () => true)].filter((name) => name.includes("Luzi")).sort();
+        expect(emptied("HairFront")).toEqual(["新前发_Luzi", "新前发_Luzi_stack"]);
+        expect(emptied("HairBack")).toEqual(["新后发_Luzi"]);
+        expect(emptied("Eyes", "Eyes2")).toEqual(["右眼_Luzi", "左眼_Luzi"]);
+        expect(emptied("BodyUpper")).toEqual(["动物身体_Luzi"]);
+        expect(emptied("Cloth")).toEqual([]);
+    });
+
+    it("keeps add-on hair over the front hair the player kept", () => {
+        stubGroups();
+        const keepFront = (group: string) => group !== "HairFront";
+        const items = [{ Name: "New", Group: "HairFront" }, { Name: "New", Group: "HairBack" }];
+        expect([...groupsToEmpty([worn("新前发_Luzi", "Appearance")], items, keepFront)]).toEqual(["HairBack"]);
     });
 
     it("never takes off a slot the outfit fills but the player kept", () => {

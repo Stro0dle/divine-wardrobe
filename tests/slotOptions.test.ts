@@ -102,6 +102,8 @@ const GROUPS: Record<string, GroupSpec> = {
     HairBack: { Category: "Appearance", Description: "Back hair" },
     Eyes: { Category: "Appearance", Description: "Eyes" },
     BodyUpper: { Category: "Appearance", Description: "Body" },
+    "新前发_Luzi": { Category: "Appearance", Description: "Front Hair (Over)" },
+    "右眼_Luzi": { Category: "Appearance", Description: "Right Eye (Over)" },
     ItemArms: { Category: "Item", Description: "Arms" },
     ItemLegs: { Category: "Item", Description: "Legs" },
     ItemNeck: { Category: "Item", Description: "Collar" },
@@ -279,6 +281,18 @@ describe("which slots are listed", () => {
         expect(open(character({ own: false, blockCosplay: true }), items).category("cosplay").summary).toBe("options.off_same");
         expect(taken(open(character({ own: false }), items).category("cosplay").summary)).toEqual({ taken: 1, total: 1 });
         expect(taken(open(character({ blockCosplay: true }), items).category("cosplay").summary)).toEqual({ taken: 1, total: 1 });
+    });
+
+    it("add-on hair over the outfit's comes off unless kept; add-on eyes when ticked", () => {
+        const target = character({ wearing: [worn("新前发_Luzi", "Echo"), worn("右眼_Luzi", "Jade")] });
+        const dialog = open(target, [{ Group: "HairFront", Name: "Long" }, { Group: "Eyes", Name: "Eyes2" }]);
+        expect(dialog.rows("hair").map(({ name, state }) => [name, state])).toEqual([["Front hair", "apply"], ["Front Hair (Over)", "remove"]]);
+        dialog.back();
+        expect(dialog.rows("body").map(({ name, state }) => [name, state])).toEqual([["Eyes", "keep"], ["Right Eye (Over)", "keep"]]);
+        dialog.back();
+        dialog.category("body").box.fire("change");
+        dialog.done();
+        expect([...session.toggles.get(OUTFIT)!].sort()).toEqual(["Eyes", "右眼_Luzi"].sort());
     });
 
     it("hair-only outfit: worn clothes can be removed, worn body parts it leaves empty cannot", () => {

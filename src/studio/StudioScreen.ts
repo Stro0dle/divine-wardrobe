@@ -158,11 +158,11 @@ function drawZones(dummy: Character): void {
     }
 }
 
-function drawLockIcon(dummy: Character, zone: readonly number[], lock: string): void {
-    const ratio = dummy.HeightRatio || 1;
-    const [x, y, width, height] = zone.map((value) => value * STAGE.zoom * ratio);
+/** Placed by BC's own zone maths, like the frames: a character's height also shifts her zones. */
+function drawLockIcon(dummy: Character, zone: RectTuple, lock: string): void {
+    const [x, y, width, height] = DialogGetCharacterZone(dummy, zone, STAGE.x, STAGE.y, STAGE.zoom, dummy.HeightRatio || 1);
     const size = Math.min(50, width * 0.3, height * 0.3);
-    DrawImageResize(`Assets/${dummy.AssetFamily}/ItemMisc/Preview/${lock}.png`, STAGE.x + x + (width - size) / 2, STAGE.y + y + (height - size) / 2, size, size);
+    DrawImageResize(`Assets/${dummy.AssetFamily}/ItemMisc/Preview/${lock}.png`, x + (width - size) / 2, y + (height - size) / 2, size, size);
 }
 
 function drawMannequin(dummy: Character): void {

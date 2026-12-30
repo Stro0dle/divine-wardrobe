@@ -325,6 +325,8 @@
         "outfit_unreadable": "Cette tenue est illisible.",
         "wear_failed": "Impossible de mettre la tenue.",
         "outfit_worn": "$name portée",
+        "outfit_worn_missing": "$name portée, sauf $count objet(s) introuvable(s). Addon pas chargé ?",
+        "missing_kept": "$count objet(s) introuvable(s), gardé(s) dans la tenue. Addon pas chargé ?",
         "studio_imported": "$count objets importés",
         "folder_created": "Tiroir $folder créé",
         "folder_renamed": "Renommé en $folder",

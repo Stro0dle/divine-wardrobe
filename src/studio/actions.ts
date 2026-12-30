@@ -4,12 +4,11 @@ import { choiceDialog, confirmDialog, promptDialog } from "@/sdk/ui/dialogs";
 import { showModal } from "@/sdk/ui/modal";
 import { el } from "@/sdk/ui/screen";
 import { toasts } from "@/sdk/ui/toasts";
-import { applyItems, captureItems } from "@/outfits/apply";
 import { decodeCode, encodeItems } from "@/outfits/codes";
 import { findOutfit, saveOutfit } from "@/outfits/library";
 import { session } from "@/outfits/session";
 import { copyText, guarded, saveCurrent } from "@/ui/actions";
-import { borrowIsPlayer, equipped, markSaved, resetToBlank, studio, studioChanged } from "./state";
+import { borrowIsPlayer, equipped, forgetMissingRestraints, importItems, markSaved, resetToBlank, studio, studioChanged, studioItems } from "./state";
 
 export async function saveFromStudio(): Promise<void> {
     const dummy = studio.dummy;
@@ -23,12 +22,12 @@ export async function saveFromStudio(): Promise<void> {
         : "new";
     if (!choice) return;
     if (choice === "overwrite" && editing) {
-        if (guarded(() => saveOutfit(editing.name, editing.folder ?? MAIN_FOLDER, captureItems(dummy))) === null) return;
+        if (guarded(() => saveOutfit(editing.name, editing.folder ?? MAIN_FOLDER, studioItems())) === null) return;
         markSaved();
         toasts.success({ message: t("toasts.outfit_replaced", { name: editing.name }) });
         return;
     }
-    const name = await saveCurrent(dummy);
+    const name = await saveCurrent(dummy, studioItems);
     if (!name) return;
     markSaved();
     session.studio.editing = name;
@@ -36,7 +35,7 @@ export async function saveFromStudio(): Promise<void> {
 }
 
 export function copyCode(): void {
-    if (studio.dummy) copyText(encodeItems(captureItems(studio.dummy)), t("toasts.code_copied"));
+    if (studio.dummy) copyText(encodeItems(studioItems()), t("toasts.code_copied"));
 }
 
 export async function importIntoStudio(): Promise<void> {
@@ -47,8 +46,9 @@ export async function importIntoStudio(): Promise<void> {
         toasts.error({ message: t(`codes.${decoded.error}`) });
         return;
     }
-    applyItems(studio.dummy, decoded.items, { refresh: "local" });
-    toasts.success({ message: t("toasts.studio_imported", { count: decoded.items.length }) });
+    const missing = importItems(studio.dummy, decoded.items);
+    toasts.success({ message: t("toasts.studio_imported", { count: decoded.items.length - missing }) });
+    if (missing) toasts.warning({ message: t("toasts.missing_kept", { count: missing }) });
     studioChanged();
 }
 
@@ -57,6 +57,7 @@ export async function clearRestraints(): Promise<void> {
     if (!dummy || !(await confirmDialog(t("studio.clear_confirm")))) return;
     const groups = dummy.Appearance.filter((item) => item.Asset.Group.IsItem()).map((item) => item.Asset.Group.Name);
     InventoryRemove(dummy, groups);
+    forgetMissingRestraints();
     session.studio.workInProgress = null;
     CharacterRefresh(dummy, false);
     studioChanged();

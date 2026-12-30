@@ -1,5 +1,5 @@
 import { logger } from "@/sdk/log";
-import { modSection } from "./modSlots";
+import { coveredSlots, modSection } from "./modSlots";
 import { acceptsDivinePadlock, DIVINE_PADLOCK, LOCK_PROPERTIES, lockWornItem, savedLockName, stripLock, withPadlock, type PadlockChoice } from "./padlocks";
 import type { OutfitItem } from "./types";
 
@@ -255,16 +255,15 @@ export interface ApplyOptions {
     refresh?: "push" | "local" | "preview"
 }
 
-/** Clothing the outfit leaves empty is emptied too; other restraints only change where it has one. Locks are checked by the caller. */
+/** Clothing, and add-on hair, eyes or body covering what the outfit brings, are emptied too when it has none; other restraints only change where it has one. Locks are checked by the caller. */
 export function groupsToEmpty(worn: readonly Item[], items: readonly OutfitItem[], shouldApply: (group: string) => boolean, takeOff?: ReadonlySet<string>): Set<string> {
     const replaced = new Set(items.filter((item) => item?.Group && shouldApply(item.Group)).map((item) => item.Group));
     const inOutfit = new Set(items.map((item) => item?.Group));
-    // Mod hair left on would hide the outfit's hair.
-    const newHair = [...replaced].some((name) => VANILLA_HAIR.has(name));
+    const brought = new Set(replaced);
     for (const item of worn) {
         const group = item.Asset?.Group;
         if (!group) continue;
-        if ((isClothing(group) || (newHair && isModHair(group.Name))) && shouldApply(group.Name)) replaced.add(group.Name);
+        if ((isClothing(group) || coveredSlots(group.Name).some((name) => brought.has(name))) && shouldApply(group.Name)) replaced.add(group.Name);
         else if (takeOff?.has(group.Name) && !inOutfit.has(group.Name)) replaced.add(group.Name);
     }
     return replaced;
@@ -310,7 +309,9 @@ export function applyItems(target: Character, items: OutfitItem[], options: Appl
     const padlock = options.padlock ?? "keep";
     const before = target.Appearance;
     try {
-        const replaced = groupsToEmpty(target.Appearance, items, shouldApply, options.takeOff);
+        // An item the game does not know (add-on updated or not loaded) must not empty its slot: BC fills a missing hair or body with its default one.
+        const known = items.filter((item) => item?.Name && item.Group && AssetGet(target.AssetFamily, item.Group as AssetGroupName, item.Name));
+        const replaced = groupsToEmpty(target.Appearance, known, shouldApply, options.takeOff);
         target.Appearance = target.Appearance.filter((item) => {
             const group = item.Asset?.Group?.Name;
             return !group || !replaced.has(group) || isLocked(target, group);
@@ -318,8 +319,8 @@ export function applyItems(target: Character, items: OutfitItem[], options: Appl
 
         const bondage = SkillGetLevel(Player, "Bondage");
         const crafter = { name: CharacterNickname(Player) ?? "", number: Player.MemberNumber ?? 0 };
-        for (const item of items) {
-            if (!item?.Name || !item.Group || !shouldApply(item.Group) || isLocked(target, item.Group)) continue;
+        for (const item of known) {
+            if (!shouldApply(item.Group) || isLocked(target, item.Group)) continue;
             wearItem(target, item, padlock, options.skipLocks, bondage, crafter);
         }
     } catch (error) {

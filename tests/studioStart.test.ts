@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LZString from "lz-string";
 import { captureItems } from "@/outfits/apply";
-import { startStudio, stopStudio, studio } from "@/studio/state";
+import { forgetMissingRestraints, hasUnsavedChanges, importItems, missingCount, startStudio, stopStudio, studio, studioItems } from "@/studio/state";
 import type { Outfit } from "@/storage/store";
 import type { OutfitItem } from "@/outfits/types";
 
@@ -119,6 +119,28 @@ describe("Opening an outfit in the Studio", () => {
         startStudio("Cleaned");
         expect(groupsOf(studio.dummy!)).toEqual(["BodyUpper", "Cloth", "Eyes"]);
         stopStudio();
+    });
+
+    it("keeps items the game cannot find when saving, without calling it a change", () => {
+        saveOutfit("Echo", [entry("BodyUpper", "DollBody"), entry("Eyes", "GoneEyes"), entry("Cloth_SCE", "Kimono"), entry("ItemMod", "Rope")]);
+        const find = AssetGet;
+        Object.assign(globalThis, { AssetGet: (family: IAssetFamily, groupName: AssetGroupName, name: string) => (name === "GoneEyes" ? null : find(family, groupName, name)) });
+        startStudio("Echo");
+        expect(missingCount()).toBe(3);
+        expect(hasUnsavedChanges()).toBe(false);
+        // The player's eyes stand in for the outfit's, and are not saved in their place.
+        expect(nameIn(studio.dummy!, "Eyes")).toBe("PlayerEyes");
+        expect(studioItems().map((item) => item.Name)).toEqual(["DollBody", "GoneEyes", "Kimono", "Rope"]);
+
+        const dummy = studio.dummy!;
+        dummy.Appearance = [...dummy.Appearance.filter((item) => item.Asset.Group.Name !== "Eyes"), worn("Eyes", "ChosenEyes")];
+        forgetMissingRestraints();
+        expect(studioItems().map((item) => item.Name)).toEqual(["DollBody", "ChosenEyes", "Kimono"]);
+
+        expect(importItems(dummy, [entry("Cloth", "Latex"), entry("Shoes_SCE", "Geta")])).toBe(1);
+        expect(studioItems().map((item) => item.Name)).toEqual(["DollBody", "ChosenEyes", "Latex", "Geta"]);
+        stopStudio();
+        expect(missingCount()).toBe(0);
     });
 
     it("never edits the player's own items", () => {

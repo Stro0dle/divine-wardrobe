@@ -5,9 +5,10 @@ import { choiceDialog, confirmDialog, promptDialog } from "@/sdk/ui/dialogs";
 import { showModal } from "@/sdk/ui/modal";
 import { toasts } from "@/sdk/ui/toasts";
 import { exportStore, outfitItems, outfitCode, store, type Outfit, type WardrobeStore } from "@/storage/store";
-import { applyItems, blocksCosplay, captureItems, decompressProperties, filteredItems, isOwnCharacter, normalizeItem, sectionOf, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
+import { applyItems, blocksCosplay, captureItems, filteredItems, isOwnCharacter, normalizeItem, sectionOf, shouldApplyGroup, withPadlockChoice } from "@/outfits/apply";
 import { decodeCode, encodeItems } from "@/outfits/codes";
 import { checkName, deleteEverything, deleteOutfits, findOutfit, folderExists, freeSlots, importFromBcom, mainFolderName, nameConflict, readBackup, renameOutfit, restoreBackup, restoreConflicts, saveOutfit, type NameKind, type RestoreMode } from "@/outfits/library";
+import { importedItems, missingWhenWorn } from "@/outfits/missing";
 import { padlockSession } from "@/outfits/padlocks";
 import { clearChoices, lockSkipsOf, session, takeOffOf, togglesOf } from "@/outfits/session";
 import type { OutfitItem } from "@/outfits/types";
@@ -70,10 +71,11 @@ function hasRoom(): boolean {
     return false;
 }
 
-export async function saveCurrent(target: Character): Promise<string | null> {
+/** `items`: what to save, when it is not just what `target` wears. */
+export async function saveCurrent(target: Character, items: () => OutfitItem[] = () => captureItems(target)): Promise<string | null> {
     if (!hasRoom()) return null;
     const name = await askOutfitName(t("dialogs.outfit_name"), session.folder);
-    return name ? keep(name, captureItems(target)) : null;
+    return name ? keep(name, items()) : null;
 }
 
 /** Saves what wearing `outfit` with its slot choices would give, as a new outfit. */
@@ -86,29 +88,21 @@ export async function saveFilteredCopy(target: Character, outfit: Outfit): Promi
     return keep(name, filteredItems(target, source, togglesOf(outfit.name), !!outfit.isHairOnly, skipLocks));
 }
 
-/** The code's items this game knows, read back as a save would store them. Body slots only when asked. */
-function importedItems(items: OutfitItem[], withBody: boolean): OutfitItem[] {
-    const temp = CharacterLoadSimple("DivineWardrobe_Import");
-    temp.Appearance = items.filter((item) => withBody || sectionOf(item.Group) !== "body").flatMap((item) => {
-        const asset = AssetGet(temp.AssetFamily, item.Group as AssetGroupName, item.Name);
-        return asset ? [{ Asset: asset, Color: item.Color ?? "Default", Property: decompressProperties(asset, item.Property) ?? {}, Craft: item.Craft } as Item] : [];
-    });
-    return captureItems(temp);
-}
-
 async function importText(code: string, withBody: boolean, suggested?: string): Promise<string | null> {
     const decoded = decodeCode(code);
     if ("error" in decoded) {
         toasts.error({ message: t(`codes.${decoded.error}`) });
         return null;
     }
-    const items = importedItems(decoded.items, withBody);
-    if (items.length === 0) {
+    const imported = importedItems(decoded.items, withBody, CharacterLoadSimple("DivineWardrobe_Import"));
+    if (!imported) {
         toasts.error({ message: t(withBody ? "codes.invalid_items" : "codes.body_only") });
         return null;
     }
     const name = await askOutfitName(t("dialogs.outfit_name"), session.folder, suggested);
-    return name ? keep(name, items) : null;
+    const kept = name ? keep(name, imported.items) : null;
+    if (kept && imported.missing) toasts.warning({ message: t("toasts.missing_kept", { count: imported.missing }) });
+    return kept;
 }
 
 type ImportSource = ({ text: string } | { file: File }) & { withBody: boolean };
@@ -240,9 +234,13 @@ export function wear(target: Character, outfit: Outfit): boolean {
     const focused = session.focused === outfit.name;
     const toggles = focused ? togglesOf(outfit.name) : new Set<string>();
     const skipLocks = focused ? lockSkipsOf(outfit.name) : undefined;
+    const own = isOwnCharacter(target);
+    const shouldApply = shouldApplyGroup(own, toggles, !!outfit.isHairOnly, blocksCosplay(target));
+    const normalized = items.map(normalizeItem);
+    const missing = missingWhenWorn(normalized, target.AssetFamily, own, toggles, shouldApply).length;
     try {
-        applyItems(target, items.map(normalizeItem), {
-            shouldApply: shouldApplyGroup(isOwnCharacter(target), toggles, !!outfit.isHairOnly, blocksCosplay(target)),
+        applyItems(target, normalized, {
+            shouldApply,
             padlock: padlockSession.choice,
             skipLocks,
             takeOff: focused ? takeOffOf(outfit.name) : undefined,
@@ -254,7 +252,8 @@ export function wear(target: Character, outfit: Outfit): boolean {
         return false;
     }
     if (focused) clearChoices(outfit.name);
-    toasts.success({ message: t("toasts.outfit_worn", { name: outfit.name }) });
+    if (missing) toasts.warning({ message: t("toasts.outfit_worn_missing", { name: outfit.name, count: missing }) });
+    else toasts.success({ message: t("toasts.outfit_worn", { name: outfit.name }) });
     return true;
 }
 

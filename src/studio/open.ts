@@ -5,7 +5,8 @@ import { registerLayeringExit } from "./actions";
 import { exitExtended, leaveFocusItem } from "./extended";
 import { t } from "@/i18n";
 import { confirmDialog } from "@/sdk/ui/dialogs";
-import { asCurrent, hasUnsavedChanges, inStudioMode, startStudio, stopStudio, studio, studioChanged } from "./state";
+import { toasts } from "@/sdk/ui/toasts";
+import { asCurrent, hasUnsavedChanges, inStudioMode, missingCount, startStudio, stopStudio, studio, studioChanged } from "./state";
 import { buildStudio, clickStudio, relayoutStudio, removeStudio, runStudio } from "./StudioScreen";
 
 let requested: string | null = null;
@@ -43,7 +44,10 @@ async function requestLeave(): Promise<void> {
 
 function load(): void {
     if (studio.mode === "appearance" && studio.dummy) studio.mode = "items";
-    else startStudio(requested);
+    else {
+        startStudio(requested);
+        if (missingCount()) toasts.warning({ message: t("toasts.missing_kept", { count: missingCount() }) });
+    }
     requested = null;
     buildStudio(() => void requestLeave());
 }

@@ -1,4 +1,5 @@
-import { applyItems, captureItems, markMannequin, markOwnDummy, normalizeItem, refreshPreview } from "@/outfits/apply";
+import { applyItems, captureItems, groupOf, markMannequin, markOwnDummy, normalizeItem, refreshPreview, sectionOf, serializeItem } from "@/outfits/apply";
+import { unknownItems } from "@/outfits/missing";
 import { session } from "@/outfits/session";
 import { findOutfit } from "@/outfits/library";
 import { outfitItems } from "@/storage/store";
@@ -123,15 +124,57 @@ function baseFor(items: readonly OutfitItem[]): Item[] {
     return base.filter((item) => !item.Asset.Group.AllowNone || inOutfit.has(item.Asset.Group.Name));
 }
 
+/** Items of the outfit the game cannot find, with what the mannequin wore in their slot instead (her own hair...). */
+let missing: { item: OutfitItem; instead: string | null }[] = [];
+
+const wornIn = (dummy: Character, group: string): string | null => {
+    const item = dummy.Appearance.find((worn) => worn.Asset.Group.Name === group);
+    return item ? JSON.stringify(serializeItem(item)) : null;
+};
+
+export const missingCount = () => missing.length;
+
+function addMissing(dummy: Character, items: readonly OutfitItem[]): void {
+    missing.push(...unknownItems(items, dummy.AssetFamily).map((item) => ({ item, instead: wornIn(dummy, item.Group) })));
+}
+
+/** What saving stores: the mannequin's items, and those the game cannot find unless something else was put in their slot. */
+export function studioItems(): OutfitItem[] {
+    const dummy = studio.dummy;
+    if (!dummy) return [];
+    const kept = missing.filter(({ item, instead }) => {
+        const worn = wornIn(dummy, item.Group);
+        return worn === null || worn === instead;
+    }).map(({ item }) => item);
+    const slots = new Set(kept.map((item) => item.Group));
+    return [...captureItems(dummy).filter((item) => !slots.has(item.Group)), ...kept];
+}
+
+/** Puts a code's items on the mannequin; like worn ones, missing clothes and the slots it fills give way. */
+export function importItems(dummy: Character, items: OutfitItem[]): number {
+    applyItems(dummy, items, { refresh: "local" });
+    const filled = new Set(items.map((item) => item.Group));
+    missing = missing.filter(({ item }) => !filled.has(item.Group) && !["clothing", "cosplay"].includes(sectionOf(item.Group)));
+    addMissing(dummy, items);
+    return unknownItems(items, dummy.AssetFamily).length;
+}
+
+export function forgetMissingRestraints(): void {
+    missing = missing.filter(({ item }) => groupOf(item.Group)?.Category !== "Item" && !item.Group.startsWith("Item"));
+}
+
 /** The chosen outfit, or a new one starting from the player as she is. */
 function startingLook(dummy: Character, outfitName: string | null): void {
     session.studio.workInProgress = null;
+    missing = [];
     const outfit = outfitName ? findOutfit(outfitName) : null;
     const raw = outfit ? outfitItems(outfit) : null;
     const items = raw ? raw.map(normalizeItem) : null;
     session.studio.editing = outfit && items ? outfit.name : null;
     dummy.Appearance = outfit && items ? baseFor(items) : ownLook();
-    if (outfit && items) applyItems(dummy, items, { refresh: "local" });
+    if (!outfit || !items) return;
+    applyItems(dummy, items, { refresh: "local" });
+    addMissing(dummy, items);
 }
 
 export function startStudio(outfitName: string | null): void {
@@ -156,7 +199,7 @@ export function startStudio(outfitName: string | null): void {
 /** The mannequin's outfit as last loaded or saved, to tell whether leaving would lose changes. */
 let savedLook: string | null = null;
 
-const currentLook = () => (studio.dummy ? JSON.stringify(captureItems(studio.dummy)) : null);
+const currentLook = () => (studio.dummy ? JSON.stringify(studioItems()) : null);
 
 export function markSaved(): void {
     savedLook = currentLook();
@@ -168,6 +211,7 @@ export function stopStudio(): void {
     if (studio.dummy) session.studio.workInProgress = [...studio.dummy.Appearance];
     borrowIsPlayer(false);
     CharacterAppearanceForceUpCharacter = -1;
+    missing = [];
     studio.dummy = null;
     studio.group = null;
     studio.mode = "items";
@@ -179,6 +223,7 @@ export function resetToBlank(): void {
     if (!studio.dummy) return;
     session.studio.editing = null;
     session.studio.workInProgress = null;
+    missing = [];
     studio.dummy.Appearance = withoutItems();
     studio.group = null;
     CharacterRefresh(studio.dummy, false);

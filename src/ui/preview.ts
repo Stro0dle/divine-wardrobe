@@ -74,8 +74,11 @@ function itemKey(item: Item): string {
     }
 }
 
+/** Add-ons can add their items after the first preview: it is then rebuilt with them. */
+const assetCount = () => (typeof Asset === "undefined" ? 0 : Asset.length);
+
 const lookKey = (target: Character, outfit: Outfit | null) =>
-    `${target.Appearance.map(itemKey).join(",")}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}|${outfit ? [...lockSkipsOf(outfit)].join(",") : ""}|${outfit ? [...takeOffOf(outfit)].join(",") : ""}`;
+    `${assetCount()}|${target.Appearance.map(itemKey).join(",")}|${outfit?.name ?? ""}|${outfit ? [...togglesOf(outfit)].join(",") : ""}|${padlockSession.choice}|${outfit ? [...lockSkipsOf(outfit)].join(",") : ""}|${outfit ? [...takeOffOf(outfit)].join(",") : ""}`;
 
 /** `target` wearing `outfit` (its slot choices included), or as is when `outfit` is null. Rebuilt only when something changed. */
 export function previewOf(target: Character, outfit: Outfit | null): Character {

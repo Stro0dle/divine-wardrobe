@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Items the game does not find (add-on not loaded) are no longer lost: saving from the Studio and importing a code keep them in the outfit, and a message says how many. Wearing an outfit also says how many were left out.
+
+- Hair and body: an item the game does not find (add-on updated or not loaded) no longer empties its slot, which gave default hair or a default body.
+
+- echo-clothing-ext: keeping your own front or back hair keeps its add-on hair too; worn add-on hair, eyes and body that would hide the outfit's are listed in "Choose items" (hair comes off by default, eyes and body when ticked). The preview is rebuilt once the add-on has loaded.
+
+- Studio: padlock icons sit in the middle of their zone whatever the character's height (they were shifted up and left on shorter characters).
+
 - Opening the wardrobe or the Studio no longer logs "Failed to load text strings for screen!" in the console.
 
 - Codes exported by the game ("Export (BCX)"...): per-layer settings (layer priorities, moves, sizes, rotations) are read back instead of being lost. The layering screen showed their boxes empty. Outfits already saved with them are repaired when worn or opened in the Studio.

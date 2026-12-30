@@ -67,6 +67,23 @@ const MOD_SLOTS: Record<string, ModSlot> = { ...ECHO_SLOTS, ...SCE_SLOTS };
 
 export const modSlotOf = (name: string): ModSlot | undefined => (Object.hasOwn(MOD_SLOTS, name) ? MOD_SLOTS[name] : undefined);
 
+/** echo-clothing-ext slots drawn instead of (or over) the game's own: left on, they hide what an outfit puts there. */
+const COVERS: Record<string, readonly string[]> = {
+    "新前发_Luzi": ["HairFront"],
+    "新后发_Luzi": ["HairBack"],
+    "额外头发_Luzi": ["HairFront", "HairBack"],
+    "右眼_Luzi": ["Eyes"],
+    "左眼_Luzi": ["Eyes2"],
+    "动物身体_Luzi": ["BodyUpper", "BodyLower"]
+};
+
+/** The slots `name` covers; a copy ("_stack") covers the slot it copies too. */
+export function coveredSlots(name: string): readonly string[] {
+    if (Object.hasOwn(COVERS, name)) return COVERS[name];
+    const source = modSlotOf(name)?.source;
+    return source && Object.hasOwn(COVERS, source) ? [source, ...COVERS[source]] : [];
+}
+
 /** Section of an add-on's slot, without needing the add-on loaded. */
 export function modSection(name: string, sectionOf: (name: string) => Section): Section | undefined {
     const slot = modSlotOf(name);
