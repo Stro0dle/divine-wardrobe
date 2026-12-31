@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Wardrobe: drawers and outfits share one screen. The drawers stay on the left (a list above the outfits on small screens), a click shows their outfits next to them, ready to try, wear or open in the Studio.
+- Wardrobe: the search covers every drawer and says where each outfit is; it finds drawers by name too, and offers to create one that does not exist.
+- Wardrobe: clicking the chosen outfit again no longer unselects it; the cross on its card goes back to the current look.
+- Wardrobe: "Empty the wardrobe" is only in "Backup & settings", away from the everyday buttons. The recent drawers row and the letter index are gone: the drawers are always in view.
+
+- Studio: the color panel has the same size as in the game's own menu, so it no longer runs off the bottom and scrolls.
+
 - Studio: an outfit opened before its images had loaded (Studio clicked right after picking it) no longer stays missing until the Studio is opened again.
 
 - Items the game does not find (add-on not loaded) are no longer lost: saving from the Studio and importing a code keep them in the outfit, and a message says how many. Wearing an outfit also says how many were left out.

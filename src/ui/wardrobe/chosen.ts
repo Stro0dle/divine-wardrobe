@@ -66,7 +66,12 @@ export class ChosenCard {
             el("p", "dw-kicker", t("outfits.chosen")),
             iconButton("dw-round", "pen", t("outfits.rename"), () => void this.afterAsync(rename(outfit))),
             iconButton("dw-round", "copy", t("outfits.copy_code"), () => copyText(outfitShareCode(outfit), t("toasts.code_copied"))),
-            iconButton("dw-round dw-round--danger", "trash", t("common.delete"), () => void this.afterAsync(remove([outfit.name])))
+            iconButton("dw-round dw-round--danger", "trash", t("common.delete"), () => void this.afterAsync(remove([outfit.name]))),
+            iconButton("dw-round", "close", t("outfits.unchoose"), () => {
+                session.focused = null;
+                this.confirming = false;
+                this.host.refresh();
+            })
         );
         const name = el("h2", "dw-chosen__name", outfit.name);
         const where = el("p", "dw-chosen__where", t("outfits.in_drawer", { folder: folderLabel(outfit.folder ?? MAIN_FOLDER), meta: outfitMeta(outfit) }));

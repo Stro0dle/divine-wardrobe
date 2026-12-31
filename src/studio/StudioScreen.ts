@@ -8,7 +8,7 @@ import { session } from "@/outfits/session";
 import { clearRestraints, copyCode, importIntoStudio, newOutfit, openAppearance, openColors, openLayering, saveFromStudio, showHelp } from "./actions";
 import { clickExtended, drawExtended, editLock, lockHasSettings, openProperties } from "./extended";
 import { fillItems, fillLocks, removeItem, removeLock } from "./grid";
-import { equipped, inStudioMode, onStudioChange, STAGE, studio } from "./state";
+import { COLOR_BOX, equipped, inStudioMode, onStudioChange, STAGE, studio } from "./state";
 
 interface Pinned { element: HTMLElement; placement: Placement }
 
@@ -184,7 +184,7 @@ export function runStudio(): void {
     if (studio.mode === "extended") return drawExtended();
     if (studio.mode !== "color") paintParchment();
     drawMannequin(dummy);
-    if (studio.mode === "color" && studio.group) ItemColorDraw(dummy, studio.group.Name, 1025, 125, 950, 850);
+    if (studio.mode === "color" && studio.group) ItemColorDraw(dummy, studio.group.Name, ...COLOR_BOX);
     if (studio.mode === "layering" && Layering.IsActive()) Layering.Resize(false);
 }
 
@@ -201,6 +201,6 @@ export function clickStudio(): void {
     const dummy = studio.dummy;
     if (!dummy) return;
     if (studio.mode === "extended") return clickExtended();
-    if (studio.mode === "color" && studio.group) return ItemColorClick(dummy, studio.group.Name, 1025, 125, 950, 850);
+    if (studio.mode === "color" && studio.group) return ItemColorClick(dummy, studio.group.Name, ...COLOR_BOX);
     if (inStudioMode("items", "locks") && MouseIn(0, 0, 750, 1000)) clickZone(dummy);
 }

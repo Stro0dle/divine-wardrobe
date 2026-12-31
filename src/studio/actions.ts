@@ -8,7 +8,7 @@ import { decodeCode, encodeItems } from "@/outfits/codes";
 import { findOutfit, saveOutfit } from "@/outfits/library";
 import { session } from "@/outfits/session";
 import { copyText, guarded, saveCurrent } from "@/ui/actions";
-import { borrowIsPlayer, equipped, forgetMissingRestraints, importItems, markSaved, resetToBlank, studio, studioChanged, studioItems } from "./state";
+import { COLOR_BOX, borrowIsPlayer, equipped, forgetMissingRestraints, importItems, markSaved, resetToBlank, studio, studioChanged, studioItems } from "./state";
 
 export async function saveFromStudio(): Promise<void> {
     const dummy = studio.dummy;
@@ -74,7 +74,7 @@ export function openColors(): void {
     const item = equipped();
     if (!item || !studio.dummy) return;
     studio.mode = "color";
-    void ItemColorLoad(studio.dummy, item, 1025, 125, 950, 850);
+    void ItemColorLoad(studio.dummy, item, ...COLOR_BOX);
     ItemColorOnExit((_character, _item, save) => {
         studio.mode = "items";
         if (save && studio.dummy) CharacterRefresh(studio.dummy, false);

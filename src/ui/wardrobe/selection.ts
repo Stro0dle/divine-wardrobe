@@ -1,9 +1,9 @@
+import { MAIN_FOLDER } from "@/config";
 import { t } from "@/i18n";
 import { el } from "@/sdk/ui/screen";
 import { toasts } from "@/sdk/ui/toasts";
 import { store } from "@/storage/store";
 import { createFolder, findOutfit, moveOutfits } from "@/outfits/library";
-import { session } from "@/outfits/session";
 import { askName, drawerNameTaken, folderLabel, guarded, remove } from "../actions";
 import { button, iconButton } from "./widgets";
 
@@ -86,7 +86,9 @@ export function renderBulk(bar: HTMLElement, selection: OutfitSelection, host: B
         return element;
     };
     move.append(option(t("outfits.pick_drawer"), ""));
-    for (const folder of store().folders.filter((folder) => folder !== session.folder)) move.append(option(folderLabel(folder), folder));
+    // Search results come from several drawers: only one that already holds them all is left out.
+    const places = new Set(names.map((name) => findOutfit(name)?.folder ?? MAIN_FOLDER));
+    for (const folder of store().folders.filter((folder) => places.size !== 1 || !places.has(folder))) move.append(option(folderLabel(folder), folder));
     move.append(option(t("outfits.new_drawer"), NEW_DRAWER));
     move.disabled = none;
     move.addEventListener("change", () => void moveSelected(selection, host, names, move.value));

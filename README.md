@@ -21,14 +21,14 @@ Use only one of the two.
 
 ## Features
 
-### The rail (outfits)
+### The wardrobe (outfits)
 
 - **Store the current outfit** of the person you dress: clothes, hair, body, restraints, padlocks, crafts, colours and layering. Saving someone else's outfit keeps their hair and body, not yours.
 - **Mirror**: click a hanger, or hover it with a mouse, to try the outfit on the character. Nothing changes until you put it on. Restraints and poses show as they would be.
 - **Put it on**: double-click a hanger, or use "Put it on". It asks first, and anything locked on the character stays as it is.
-- **Search**, **rename**, **delete**, **copy the code** of an outfit, or **reorder** the rail (move earlier / later).
+- **Search** every drawer at once: each result says which drawer it is in.
+- **Rename**, **delete**, **copy the code** of an outfit, or **reorder** the rail (move earlier / later).
 - **Tick several outfits** to move them to another drawer (or a new one, created on the spot) or delete them at once. The tick button in the toolbar turns on selection mode, where every click ticks; "Tick all" takes every outfit on the rail, or only the search's results; shift-click ticks a whole range.
-- **Recent drawers** sit under the rail for quick switching.
 - **Copy the current outfit's code** without saving it.
 - Each outfit shows what it holds: number of items, padlocks, hair only, body only.
 
@@ -57,11 +57,11 @@ Outfits saved with a Divine Padlock keep it: worn again with "Keep", it goes bac
 
 ### Drawers (folders)
 
-- Create, rename and delete drawers (a drawer must be empty to be deleted). "Main" is the default drawer, always first. It can be renamed to anything (pen button on the drawer); typing "Main" again gives it back its usual name. Only the name shown changes, so backups and BC Outfit Manager still see "Main".
+- The drawers stay beside the outfits; click one to see what it holds. On small screens they are a list above the outfits.
+- Create, rename and delete drawers (a drawer must be empty to be deleted). "Main" is the default drawer, always first. It can be renamed to anything (pen button next to its name); typing "Main" again gives it back its usual name. Only the name shown changes, so backups and BC Outfit Manager still see "Main".
 - **Pin** drawers to keep them at the top.
-- **Sort** A → Z, by recent use or by size, **search** them, or **jump to a letter**.
-- Typing a name that doesn't exist offers to create that drawer.
-- Open a drawer on the rail with a double-click.
+- **Sort** A → Z, by recent use or by size. The search finds drawers by name too.
+- Searching a name that doesn't exist offers to create that drawer.
 
 ### Outfit Studio
 

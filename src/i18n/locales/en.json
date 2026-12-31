@@ -11,8 +11,7 @@
         "no": "No"
     },
     "nav": {
-        "outfits": "Outfits",
-        "folders": "Folders",
+        "wardrobe": "Wardrobe",
         "vault": "Backup & settings"
     },
     "wardrobe": {
@@ -21,15 +20,12 @@
     },
     "outfits": {
         "rack": "Rail",
-        "rack_title": "Rail · $folder",
-        "rack_count": "$here on this rail · $total / $max outfits",
+        "rack_count": "$here here · $total / $max outfits",
         "save_current": "Store current outfit",
         "import_code": "Import an outfit",
         "copy_current": "Copy the current outfit's code",
-        "search": "Search outfits…",
+        "search": "Search everywhere…",
         "reorder": "Reorder",
-        "delete_all": "Empty the wardrobe",
-        "empty": "No outfit on this rail.",
         "no_match": "No outfit matches.",
         "select": "Tick to move or delete several outfits (shift-click: a whole range)",
         "tick": "Tick $name",
@@ -45,8 +41,6 @@
         "end_selection": "Stop selecting",
         "move_up": "Move earlier",
         "move_down": "Move later",
-        "recent": "Recent",
-        "all_drawers": "All drawers · $count",
         "chosen": "Chosen outfit",
         "rename": "Rename",
         "copy_code": "Copy code",
@@ -77,7 +71,10 @@
         "pick_one": "Click a hanger to see the outfit in the mirror. Double-click to put it on.",
         "pick_one_touch": "Tap a hanger to see the outfit in the mirror, then “Put it on”.",
         "hover_hint_touch": "Tap a hanger to try it in the mirror.",
-        "hover_hint": "Hover a hanger to try it in the mirror · double-click to put it on."
+        "hover_hint": "Hover a hanger to try it in the mirror · double-click to put it on.",
+        "results": "Results for “$query”",
+    "results_count": "Found: $here · $total / $max outfits",
+        "unchoose": "Back to the current look"
     },
     "mirror": {
         "as_is": "$name, as they are now",
@@ -87,17 +84,11 @@
     },
     "folders": {
         "main": "Main",
-        "commode": "Chest of drawers",
-        "total": "$drawers drawers · $outfits outfits",
         "create": "New drawer",
-        "search": "Search drawers…",
         "sort": "Sort drawers",
         "sort_az": "A → Z",
         "sort_recent": "Recent",
         "sort_size": "Size",
-        "pinned": "Pinned",
-        "all": "All drawers · $count",
-        "results": "Results · $count",
         "no_match": "No drawer “$query”",
         "create_named": "Create the “$query” drawer",
         "default": "Default drawer",
@@ -105,17 +96,13 @@
         "count_empty": "empty",
         "count_one": "1 outfit",
         "count": "$count outfits",
-        "jump": "Jump to letter",
-        "letter": "Letter $letter",
-        "open_drawer": "Open drawer",
-        "default_note": "default drawer, always first",
-        "open_in_rack": "Open on the rail",
         "pin": "Pin the drawer",
         "unpin": "Unpin the drawer",
         "rename": "Rename the drawer",
         "delete": "Delete the drawer",
         "empty_title": "This drawer is empty",
-        "empty_text": "On the rail, tick outfits, then pick this drawer in “Move to”."
+        "empty_text": "Store the current outfit here, or tick outfits in another drawer and pick this one in “Move to”.",
+        "title": "Drawers"
     },
     "backup": {
         "title": "The chest",

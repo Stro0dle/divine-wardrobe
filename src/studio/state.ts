@@ -23,6 +23,9 @@ export const studio = {
 
 export const STAGE = { x: 250, y: 0, zoom: 1 } as const;
 
+/** As in the game's own item menu: the tint square is as tall as the panel is wide, so a wider or shorter one has to scroll. */
+export const COLOR_BOX = [1090, 15, 885, 970] as const;
+
 export const inStudioMode = (...modes: StudioMode[]) => modes.includes(studio.mode);
 
 export function equipped(): Item | null {

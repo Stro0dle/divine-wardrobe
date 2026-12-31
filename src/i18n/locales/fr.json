@@ -11,8 +11,7 @@
         "no": "Non"
     },
     "nav": {
-        "outfits": "Tenues",
-        "folders": "Dossiers",
+        "wardrobe": "Garde-robe",
         "vault": "Coffre & réglages"
     },
     "wardrobe": {
@@ -21,15 +20,12 @@
     },
     "outfits": {
         "rack": "Penderie",
-        "rack_title": "Penderie · $folder",
-        "rack_count": "$here sur ce cintre · $total / $max tenues",
+        "rack_count": "$here ici · $total / $max tenues",
         "save_current": "Ranger la tenue actuelle",
         "import_code": "Importer une tenue",
         "copy_current": "Copier le code de la tenue portée",
-        "search": "Chercher une tenue…",
+        "search": "Chercher partout…",
         "reorder": "Réordonner",
-        "delete_all": "Vider l'armoire",
-        "empty": "Aucune tenue sur ce cintre.",
         "no_match": "Aucune tenue trouvée.",
         "select": "Cocher pour déplacer ou supprimer plusieurs tenues (Maj+clic : toute une plage)",
         "tick": "Cocher $name",
@@ -45,8 +41,6 @@
         "end_selection": "Arrêter la sélection",
         "move_up": "Avancer",
         "move_down": "Reculer",
-        "recent": "Récents",
-        "all_drawers": "Tous les tiroirs · $count",
         "chosen": "Tenue choisie",
         "rename": "Renommer",
         "copy_code": "Copier le code",
@@ -77,7 +71,10 @@
         "pick_one": "Clique sur un cintre pour voir la tenue dans le miroir. Double-clique pour l'enfiler.",
         "pick_one_touch": "Touche un cintre pour voir la tenue dans le miroir, puis « Enfiler la tenue ».",
         "hover_hint_touch": "Touche un cintre pour l'essayer dans le miroir.",
-        "hover_hint": "Survole un cintre pour l'essayer dans le miroir · double-clic pour l'enfiler."
+        "hover_hint": "Survole un cintre pour l'essayer dans le miroir · double-clic pour l'enfiler.",
+        "results": "Résultats pour « $query »",
+    "results_count": "Trouvées : $here · $total / $max tenues",
+        "unchoose": "Revenir à la tenue actuelle"
     },
     "mirror": {
         "as_is": "$name, tenue actuelle",
@@ -87,17 +84,11 @@
     },
     "folders": {
         "main": "Principal",
-        "commode": "Commode",
-        "total": "$drawers tiroirs · $outfits tenues",
         "create": "Nouveau tiroir",
-        "search": "Chercher un tiroir…",
         "sort": "Trier les tiroirs",
         "sort_az": "A → Z",
         "sort_recent": "Récents",
         "sort_size": "Taille",
-        "pinned": "Épinglés",
-        "all": "Tous les tiroirs · $count",
-        "results": "Résultats · $count",
         "no_match": "Aucun tiroir « $query »",
         "create_named": "Créer le tiroir « $query »",
         "default": "Tiroir par défaut",
@@ -105,17 +96,13 @@
         "count_empty": "vide",
         "count_one": "1 tenue",
         "count": "$count tenues",
-        "jump": "Aller à la lettre",
-        "letter": "Lettre $letter",
-        "open_drawer": "Tiroir ouvert",
-        "default_note": "tiroir par défaut, toujours en tête",
-        "open_in_rack": "Ouvrir dans la penderie",
         "pin": "Épingler le tiroir",
         "unpin": "Désépingler le tiroir",
         "rename": "Renommer le tiroir",
         "delete": "Supprimer le tiroir",
         "empty_title": "Ce tiroir est vide",
-        "empty_text": "Dans la penderie, coche des tenues puis choisis « Ranger dans » ce tiroir."
+        "empty_text": "Range ici la tenue actuelle, ou coche des tenues d'un autre tiroir puis choisis « Ranger dans ».",
+        "title": "Tiroirs"
     },
     "backup": {
         "title": "Le coffre",
