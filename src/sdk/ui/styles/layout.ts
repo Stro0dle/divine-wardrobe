@@ -1,20 +1,5 @@
 export const LAYOUT_CSS = `
 .dw-shell { display: flex; flex-direction: column; padding: 1em 1.3em 1.1em; line-height: 1.38; position: relative; }
-.dw-shell::before, .dw-shell::after {
-    content: ""; position: absolute; pointer-events: none; z-index: 30; --len: 4.2em;
-    background:
-        linear-gradient(var(--dw-frame), var(--dw-frame)) left top / var(--len) 1.5px,
-        linear-gradient(var(--dw-frame), var(--dw-frame)) left top / 1.5px var(--len),
-        linear-gradient(var(--dw-frame), var(--dw-frame)) right top / var(--len) 1.5px,
-        linear-gradient(var(--dw-frame), var(--dw-frame)) right top / 1.5px var(--len),
-        linear-gradient(var(--dw-frame), var(--dw-frame)) left bottom / var(--len) 1.5px,
-        linear-gradient(var(--dw-frame), var(--dw-frame)) left bottom / 1.5px var(--len),
-        linear-gradient(var(--dw-frame), var(--dw-frame)) right bottom / var(--len) 1.5px,
-        linear-gradient(var(--dw-frame), var(--dw-frame)) right bottom / 1.5px var(--len);
-    background-repeat: no-repeat;
-}
-.dw-shell::before { inset: 0.45em; }
-.dw-shell::after { inset: 0.8em; --len: 2.7em; opacity: 0.55; }
 .dw-shell__header { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0 0.3em; }
 .dw-shell--nav { padding: 0; position: relative; }
 /* Above the page's .dw-el widgets (z-index 10). */
@@ -42,12 +27,12 @@ export const LAYOUT_CSS = `
 .dw-sidebar .dw-brand__mark { width: 2.8em; height: 2.8em; }
 
 .dw-iconbtn {
-    width: 1.9em; height: 1.9em; border-radius: 50%; border: none; background: var(--dw-fill);
+    width: 1.9em; height: 1.9em; border-radius: 50%; border: none; background: var(--dw-card-2);
     color: var(--dw-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative;
     transition: background 150ms ease, color 150ms ease;
 }
-.dw-iconbtn:hover { background: rgba(180, 138, 44, 0.3); color: var(--dw-text); }
-.dw-iconbtn:active { background: rgba(180, 138, 44, 0.4); }
+.dw-iconbtn:hover { background: #51576d; color: var(--dw-text); }
+.dw-iconbtn:active { background: #5c627a; }
 .dw-iconbtn svg { width: 0.85em; height: 0.85em; }
 
 .dw-nav { display: flex; flex-direction: column; gap: 0.1em; min-height: 0; overflow-y: auto; }

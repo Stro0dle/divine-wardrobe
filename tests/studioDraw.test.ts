@@ -11,7 +11,7 @@ describe("Drawing the Studio's mannequin", () => {
         const redrawn: boolean[] = [];
         Object.assign(globalThis, {
             AssetGroup: [],
-            MainCanvas: { save: () => undefined, restore: () => undefined, fillRect: () => undefined },
+            MainCanvas: { save: () => undefined, restore: () => undefined, fillRect: () => undefined, beginPath: () => undefined, roundRect: () => undefined, fill: () => undefined },
             CharacterAppearanceSetHeightModifiers: () => undefined,
             // As in BC: the canvas is rebuilt only when the flag is up.
             DrawCharacter: (character: Character) => {

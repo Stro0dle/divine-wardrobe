@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New look everywhere (wardrobe, Studio, dialogs, notifications): slate and pastel, with rounded cards on thick coloured edges. The mirror and the Studio mannequin are framed like instant photos.
+- Font: Fredoka for titles, buttons and names, included in the mod; SF Pro (or SF Compact) for small text when it is on the device, otherwise the system's own font.
+
 - Wardrobe: drawers and outfits share one screen. The drawers stay on the left (a list above the outfits on small screens), a click shows their outfits next to them, ready to try, wear or open in the Studio.
 - Wardrobe: the search covers every drawer and says where each outfit is; it finds drawers by name too, and offers to create one that does not exist.
 - Wardrobe: clicking the chosen outfit again no longer unselects it; the cross on its card goes back to the current look.

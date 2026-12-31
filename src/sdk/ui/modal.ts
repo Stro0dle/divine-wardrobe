@@ -83,10 +83,6 @@ export function showModal(options: ModalOptions): void {
     modal.setAttribute("aria-modal", "true");
     modal.tabIndex = -1;
 
-    const frame = element("div", "dw-modal__frame");
-    frame.setAttribute("aria-hidden", "true");
-    modal.append(frame);
-
     const head = element("div", "dw-modal__head");
     const title = element("span", "dw-modal__title", options.title);
     title.id = `dw-modal-title-${Date.now()}`;

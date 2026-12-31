@@ -1,5 +1,6 @@
 import { faArrowLeft, faBroom, faCircleQuestion, faCopy, faEraser, faFileImport, faFloppyDisk, faKey, faLayerGroup, faLock, faLockOpen, faPalette, faPlus, faSliders, faUserPen, type IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { t } from "@/i18n";
+import { paintBackdrop } from "@/sdk/ui/backdrop";
 import { icon } from "@/sdk/ui/icons";
 import { computeBox, type Placement } from "@/sdk/ui/layout";
 import { el } from "@/sdk/ui/screen";
@@ -14,7 +15,7 @@ interface Pinned { element: HTMLElement; placement: Placement }
 
 /** Same size unit as the wardrobe screen. */
 const FONT = 2.2;
-const ZONE_COLORS = { empty: "#80808060", worn: "#c77700cc", selected: "#5e420b" } as const;
+const ZONE_COLORS = { empty: "#80808060", worn: "#6a6bb0cc", selected: "#d94c8e" } as const;
 const LOCK_MARGIN = 5;
 
 let pinned: Pinned[] = [];
@@ -136,10 +137,20 @@ export function removeStudio(): void {
     pinned = [];
 }
 
-function paintParchment(): void {
+function fillRounded(color: string, x: number, y: number, width: number, height: number, radius: number): void {
+    MainCanvas.fillStyle = color;
+    MainCanvas.beginPath();
+    MainCanvas.roundRect(x, y, width, height, radius);
+    MainCanvas.fill();
+}
+
+/** The mannequin stands in a photo frame, as light as the wardrobe's, so dark outfits stand out. */
+function paintStage(): void {
+    paintBackdrop();
     MainCanvas.save();
-    MainCanvas.fillStyle = "#d8cbae";
-    MainCanvas.fillRect(0, 0, 2000, 1000);
+    fillRounded("#b05c84", 225, 28, 550, 964, 30);
+    fillRounded("#ffffff", 225, 12, 550, 970, 30);
+    fillRounded("#d5daf3", 239, 26, 522, 942, 20);
     MainCanvas.restore();
 }
 
@@ -182,7 +193,7 @@ export function runStudio(): void {
     if (!dummy) return;
     if (chrome) chrome.root.hidden = !inStudioMode("items", "locks");
     if (studio.mode === "extended") return drawExtended();
-    if (studio.mode !== "color") paintParchment();
+    if (studio.mode !== "color") paintStage();
     drawMannequin(dummy);
     if (studio.mode === "color" && studio.group) ItemColorDraw(dummy, studio.group.Name, ...COLOR_BOX);
     if (studio.mode === "layering" && Layering.IsActive()) Layering.Resize(false);

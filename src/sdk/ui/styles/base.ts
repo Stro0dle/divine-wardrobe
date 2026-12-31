@@ -1,36 +1,39 @@
+import fredoka from "@/assets/fredoka.woff2";
+
+/** Fredoka covers Latin letters only; the others fall back to the rest of the stack. */
 export const BASE_CSS = `
+@font-face { font-family: "DW Fredoka"; src: url("${fredoka}") format("woff2"); font-weight: 300 700; }
 :root {
-    --dw-ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
-    --dw-display-font: "Palatino Linotype", "Book Antiqua", Palatino, "Cormorant Garamond", Georgia, serif;
-    --dw-sidebar: #d6c8aa;
-    --dw-card: #e8ddc5;
-    --dw-card-2: #dfd3b8;
-    --dw-fill: rgba(180, 138, 44, 0.12);
-    --dw-fill-2: rgba(180, 138, 44, 0.07);
-    --dw-field: #efe6d2;
-    --dw-line: rgba(122, 92, 30, 0.2);
-    --dw-line-strong: rgba(180, 138, 44, 0.5);
-    --dw-hairline: #bfa267;
-    --dw-text: #0f0b06;
-    --dw-muted: rgba(15, 11, 6, 0.86);
-    --dw-dim: rgba(15, 11, 6, 0.62);
-    --dw-accent: #5e420b;
-    --dw-accent-2: #523908;
-    --dw-accent-fill: #b38a35;
-    --dw-accent-hover: #9f7a2c;
-    --dw-accent-ink: #ffffff;
-    --dw-accent-soft: rgba(201, 162, 74, 0.14);
-    --dw-frame: #a98434;
-    --dw-ok: #2e8b45;
-    --dw-info: #2f6fd6;
-    --dw-info-text: #1f55b0;
-    --dw-warn: #c77700;
-    --dw-danger: #c8402f;
-    --dw-danger-text: #9a1d16;
+    --dw-ui-font: "SF Pro Text", "SF Pro", "SF Pro Display", "SF Compact Text", "SF Compact", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+    --dw-display-font: "DW Fredoka", "SF Pro Display", "SF Pro", "SF Compact Display", "SF Compact", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+    --dw-sidebar: #292c3c;
+    --dw-card: #292c3c;
+    --dw-card-2: #414559;
+    --dw-fill: rgba(186, 187, 241, 0.12);
+    --dw-fill-2: rgba(186, 187, 241, 0.07);
+    --dw-field: #232634;
+    --dw-line: rgba(198, 208, 245, 0.14);
+    --dw-line-strong: #7f80b8;
+    --dw-hairline: rgba(198, 208, 245, 0.2);
+    --dw-text: #e6eafc;
+    --dw-muted: #c6d0f5;
+    --dw-dim: #a5adce;
+    --dw-accent: #f288b7;
+    --dw-accent-2: #c6d0f5;
+    --dw-accent-fill: #babbf1;
+    --dw-accent-hover: #cbccf6;
+    --dw-accent-ink: #232634;
+    --dw-accent-soft: rgba(186, 187, 241, 0.14);
+    --dw-ok: #a6d189;
+    --dw-info: #8caaee;
+    --dw-info-text: #a9c0f3;
+    --dw-warn: #e5c890;
+    --dw-danger: #e78284;
+    --dw-danger-text: #f2a0a2;
     --dw-ease: cubic-bezier(0.32, 0.72, 0, 1);
-    --dw-hover: rgba(180, 138, 44, 0.18);
-    --dw-press: rgba(180, 138, 44, 0.28);
-    --dw-danger-hover: rgba(200, 64, 47, 0.14);
+    --dw-hover: rgba(186, 187, 241, 0.16);
+    --dw-press: rgba(186, 187, 241, 0.28);
+    --dw-danger-hover: rgba(242, 160, 162, 0.16);
 }
 .dw-el {
     box-sizing: border-box; font-family: var(--dw-ui-font); color: var(--dw-text); z-index: 10;
@@ -41,7 +44,7 @@ export const BASE_CSS = `
 .dw-icon { width: 1em; height: 1em; overflow: visible; }
 .dw-el[hidden], .dw-el [hidden] { display: none !important; }
 .dw-el ::-webkit-scrollbar { width: 0.45em; height: 0.45em; }
-.dw-el ::-webkit-scrollbar-thumb { background: rgba(180, 138, 44, 0.35); border-radius: 1em; }
+.dw-el ::-webkit-scrollbar-thumb { background: rgba(198, 208, 245, 0.3); border-radius: 1em; }
 .dw-el ::-webkit-scrollbar-track { background: transparent; }
 .dw-el :focus-visible { outline: 0.15em solid var(--dw-accent); outline-offset: 0.12em; }
 .dw-el .dw-input:focus-visible, .dw-input:focus-visible { outline: none; }

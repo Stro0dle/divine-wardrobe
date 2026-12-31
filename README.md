@@ -131,3 +131,5 @@ Every push to `main` publishes the bundle to GitHub Pages.
 GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 Icons: [Font Awesome Free](https://fontawesome.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Title font: [Fredoka](https://github.com/hafontia/Fredoka-One), [SIL Open Font License 1.1](src/assets/fredoka-OFL.txt).

@@ -21,7 +21,7 @@ try {
         minify: !isDev,
         keepNames: true,
         outfile: "./dist/bundle.js",
-        loader: { ".png": "dataurl", ".svg": "dataurl" },
+        loader: { ".png": "dataurl", ".svg": "dataurl", ".woff2": "dataurl" },
         platform: "browser",
         format: "iife",
         target: "es2022",

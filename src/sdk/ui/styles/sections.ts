@@ -5,8 +5,7 @@ export const SECTIONS_CSS = `
 .dw-section__aside { margin-left: auto; display: flex; gap: 0.2em; align-items: center; }
 .dw-section__body {
     display: flex; flex-direction: column; padding: 0.1em 0.85em;
-    background: var(--dw-card); border: 1px solid var(--dw-hairline); border-radius: 0.65em;
-    box-shadow: 0 0.1em 0.35em rgba(120, 90, 30, 0.08);
+    background: var(--dw-card); border: 1px solid var(--dw-hairline); border-radius: 1.1em;
 }
 .dw-section__body > :not(.dw-switch):not(.dw-form-row):not(.dw-link-row) { margin: 0.65em 0; }
 .dw-section__body > :is(.dw-button:not(.dw-button--wide), .dw-seg) { align-self: flex-start; }
@@ -32,7 +31,7 @@ export const SECTIONS_CSS = `
 .dw-text--small { font-size: 0.78em; color: var(--dw-muted); }
 .dw-text--callout, .dw-text--warning, .dw-text--danger, .dw-text--success { font-size: 0.8em; }
 .dw-text--callout { color: var(--dw-muted); }
-.dw-text--warning { color: #8a4a00; }
+.dw-text--warning { color: var(--dw-warn); }
 .dw-text--danger { color: var(--dw-danger-text); }
 .dw-text--success { color: var(--dw-ok); }
 `;

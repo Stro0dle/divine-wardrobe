@@ -15,13 +15,10 @@ export const MEDIA_CSS = `
 }
 /* Short screens (phones in landscape): dialogs fit the height, smaller type, the body scrolls. Inputs stay 16px (iOS zooms below). */
 @media (max-height: 560px) {
-    .dw-modal-overlay { padding: 8px; }
+    .dw-modal-overlay { padding: 10px 10px 16px; }
     .dw-modal-overlay--beside { padding-left: 12vw; }
     .dw-modal-overlay--beside .dw-modal { max-width: min(560px, 60vw); }
-    .dw-modal { display: flex; flex-direction: column; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: 12px; }
-    .dw-modal__frame { inset: 5px; }
-    .dw-modal__frame, .dw-modal__frame::after { --len: 26px; }
-    .dw-modal__frame::after { --len: 16px; inset: 4px; }
+    .dw-modal { display: flex; flex-direction: column; max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); border-radius: 20px; }
     .dw-modal__head { flex-shrink: 0; gap: 8px; padding: 12px 20px 2px; }
     .dw-modal__title { font-size: 18px; }
     .dw-modal__mark { width: 28px; height: 28px; }
@@ -38,13 +35,10 @@ export const MEDIA_CSS = `
  * take the whole width, with smaller margins and type. Inputs stay 16px (iOS zooms below).
  */
 @media (max-width: 640px) {
-    .dw-modal-overlay { padding: 8px; }
-    .dw-modal-overlay--beside { padding-left: 8px; justify-content: center; background: rgba(8, 6, 3, 0.55); }
+    .dw-modal-overlay { padding: 10px 10px 16px; }
+    .dw-modal-overlay--beside { padding-left: 8px; justify-content: center; background: rgba(20, 21, 32, 0.6); }
     .dw-modal, .dw-modal-overlay--beside .dw-modal { max-width: 100%; }
-    .dw-modal { display: flex; flex-direction: column; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: 12px; }
-    .dw-modal__frame { inset: 5px; }
-    .dw-modal__frame, .dw-modal__frame::after { --len: 26px; }
-    .dw-modal__frame::after { --len: 16px; inset: 4px; }
+    .dw-modal { display: flex; flex-direction: column; max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); border-radius: 20px; }
     .dw-modal__head { flex-shrink: 0; gap: 8px; padding: 16px 18px 4px; }
     .dw-modal__title { font-size: 20px; overflow-wrap: anywhere; }
     .dw-modal__mark { width: 32px; height: 32px; }
@@ -57,11 +51,8 @@ export const MEDIA_CSS = `
     .dw-cat__label { flex: 1 1 7em; }
     .dw-slot__item { max-width: 45%; }
 }
-@media (prefers-reduced-transparency: reduce) {
-    .dw-toast { background: #e8ddc5; -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
 @media (prefers-contrast: more) {
-    :root { --dw-hairline: #9c7621; --dw-line: rgba(156, 118, 33, 0.6); --dw-muted: rgba(43, 36, 24, 0.85); }
-    .dw-seg { border: 1px solid #9c7621; }
+    :root { --dw-hairline: #c6d0f5; --dw-line: rgba(198, 208, 245, 0.6); --dw-muted: #e6eafc; }
+    .dw-seg { border: 1px solid #c6d0f5; }
 }
 `;
