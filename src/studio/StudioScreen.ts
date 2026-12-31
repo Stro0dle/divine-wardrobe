@@ -15,6 +15,7 @@ interface Pinned { element: HTMLElement; placement: Placement }
 /** Same size unit as the wardrobe screen. */
 const FONT = 2.2;
 const ZONE_COLORS = { empty: "#80808060", worn: "#c77700cc", selected: "#5e420b" } as const;
+const LOCK_MARGIN = 5;
 
 let pinned: Pinned[] = [];
 let chrome: { root: HTMLElement; grid: HTMLElement; tools: HTMLElement; subtitle: HTMLElement; zone: HTMLElement } | null = null;
@@ -158,15 +159,15 @@ function drawZones(dummy: Character): void {
     }
 }
 
-/** Placed by BC's own zone maths, like the frames: a character's height also shifts her zones. */
+/** Top left corner of the zone, clear of its frame. Placed by BC's own zone maths, like the frames: a character's height also shifts her zones. */
 function drawLockIcon(dummy: Character, zone: RectTuple, lock: string): void {
     const [x, y, width, height] = DialogGetCharacterZone(dummy, zone, STAGE.x, STAGE.y, STAGE.zoom, dummy.HeightRatio || 1);
     const size = Math.min(50, width * 0.3, height * 0.3);
-    DrawImageResize(`Assets/${dummy.AssetFamily}/ItemMisc/Preview/${lock}.png`, x + (width - size) / 2, y + (height - size) / 2, size, size);
+    DrawImageResize(`Assets/${dummy.AssetFamily}/ItemMisc/Preview/${lock}.png`, x + LOCK_MARGIN, y + LOCK_MARGIN, size, size);
 }
 
+/** MustDraw is left alone: BC sets it when an image finishes loading, and DrawCharacter then redraws the mannequin with it. */
 function drawMannequin(dummy: Character): void {
-    dummy.MustDraw = false;
     if (studio.refreshFrames > 0) {
         CharacterRefresh(dummy, false);
         studio.refreshFrames--;
